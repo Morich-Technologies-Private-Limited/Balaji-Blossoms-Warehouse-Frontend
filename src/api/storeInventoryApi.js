@@ -41,7 +41,7 @@ export const fetchStoreProducts = async (storeId) => {
 };
 
 // Flat rows [{ productId, productName, packingId, packingSize, packingUnit, inventoryId, availableQuantity }].
-// productIds optional (max 200) - without it every inventory row of the store is returned.
+// productIds optional (max 500) - without it every inventory row of the store is returned.
 export const fetchInventoryItems = async (storeId, productIds) => {
   try {
     const params = new URLSearchParams();

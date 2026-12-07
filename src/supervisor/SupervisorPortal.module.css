@@ -415,6 +415,116 @@
   cursor: default;
 }
 
+/* ---------- Stock columns + extra actions ---------- */
+
+.toolbarRow {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.toolbarButtons {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.outlineBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.35rem 0.8rem;
+  border: 1px solid #0f4776;
+  border-radius: 4px;
+  background: white;
+  color: #0f4776;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.outlineBtn:hover:not(:disabled) {
+  background: #e3f2fd;
+}
+
+.outlineBtn:disabled {
+  border-color: #cfd8dc;
+  color: #b0bec5;
+  cursor: default;
+}
+
+.warnBtn {
+  composes: outlineBtn;
+  border-color: #ef6c00;
+  color: #ef6c00;
+}
+
+.warnBtn:hover:not(:disabled) {
+  background: #fff3e0;
+}
+
+.rowActionsWrap {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.35rem;
+}
+
+.usedQty {
+  color: #ef6c00;
+  font-weight: 600;
+}
+
+.damagedQty {
+  color: #c62828;
+  font-weight: 600;
+}
+
+.categoryTag {
+  display: inline-block;
+  padding: 0.1rem 0.45rem;
+  border-radius: 10px;
+  background: #eceff1;
+  color: #455a64;
+  font-size: 0.75rem;
+  white-space: nowrap;
+}
+
+.sourceChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.sourceChip {
+  padding: 0.35rem 0.75rem;
+  border: 1px solid #b0bec5;
+  border-radius: 16px;
+  background: white;
+  color: #37474f;
+  font-size: 0.85rem;
+  cursor: pointer;
+}
+
+.sourceChip:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.sourceChipActive {
+  composes: sourceChip;
+  border-color: #0f4776;
+  background: #0f4776;
+  color: white;
+}
+
+.hint {
+  color: #607d8b;
+  font-size: 0.8rem;
+}
+
 /* ---------- Use / Return modal ---------- */
 
 .modalOverlay {

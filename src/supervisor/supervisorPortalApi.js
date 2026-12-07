@@ -6,6 +6,19 @@ import {
   SELF_SUPERVISOR_USAGE_URL,
   SELF_SUPERVISOR_TRANSFER_HISTORY_URL,
   SELF_SUPERVISOR_RETURN_URL,
+  SELF_SUPERVISOR_MANAGERS_URL,
+  SELF_SUPERVISOR_STORES_URL,
+  SELF_SUPERVISOR_SUPERVISORS_URL,
+  SELF_SUPERVISOR_TRANSFER_URL,
+  SELF_SUPERVISOR_REGENERATE_URL,
+  SELF_SUPERVISOR_DAMAGE_URL,
+  SELF_SUPERVISOR_DAMAGE_RETURN_URL,
+  SELF_SUPERVISOR_DAMAGE_RETURNS_URL,
+  SELF_SUPERVISOR_OTHER_INVENTORY_URL,
+  SELF_SUPERVISOR_FETCH_URL,
+  SELF_SUPERVISOR_PRODUCTS_URL,
+  SELF_SUPERVISOR_CLAIM_URL,
+  SELF_SUPERVISOR_MOVEMENTS_URL,
 } from "../constants/apiConstants";
 import { getSessionData } from "../component/utils/getSessionData";
 
@@ -106,12 +119,63 @@ export const logMyUsage = async (usage) => {
   }
 };
 
-// Return unused stock to own store
-// returnDto: { remark, returnList: [{ supervisorInventoryId, quantity, transferMetadata }] }
-export const returnToStore = async (returnDto) => {
+const post = async (url, body, fallbackMessage) => {
   try {
-    return await axios.post(SELF_SUPERVISOR_RETURN_URL, returnDto, { headers: authHeaders() });
+    return await axios.post(url, body, { headers: authHeaders() });
   } catch (error) {
-    handleError(error, "Failed to return stock to store");
+    handleError(error, fallbackMessage);
   }
 };
+
+// Return stock to own store, handed to a manager of the store
+// returnDto: { managerUserId, remark,
+//              returnList: [{ supervisorInventoryId, source: STOCK|USED|PARTIAL, quantity, stockQuantity, usedQuantity, transferMetadata }] }
+export const returnToStore = (returnDto) =>
+  post(SELF_SUPERVISOR_RETURN_URL, returnDto, "Failed to return stock to store");
+
+// Active managers of own store, to pick who receives returned stock
+export const fetchManagers = () => get(SELF_SUPERVISOR_MANAGERS_URL, "Failed to fetch managers");
+
+export const fetchStores = () => get(SELF_SUPERVISOR_STORES_URL, "Failed to fetch stores");
+
+// Supervisors of a store (own store when storeId is omitted), self excluded
+export const fetchSupervisors = async (storeId) => {
+  try {
+    return await axios.get(SELF_SUPERVISOR_SUPERVISORS_URL, { params: storeId ? { storeId } : {}, headers: authHeaders() });
+  } catch (error) {
+    handleError(error, "Failed to fetch supervisors");
+  }
+};
+
+// transferDto: { receiverSupervisorId, remark, transferList: [{ supervisorInventoryId, source, quantity, stockQuantity, usedQuantity, transferMetadata }] }
+export const transferToSupervisor = (transferDto) =>
+  post(SELF_SUPERVISOR_TRANSFER_URL, transferDto, "Failed to transfer stock");
+
+// Stock of another supervisor, to pick what to fetch
+export const fetchOtherSupervisorInventory = async (supervisorId) => {
+  try {
+    return await axios.get(SELF_SUPERVISOR_OTHER_INVENTORY_URL, { params: { supervisorId }, headers: authHeaders() });
+  } catch (error) {
+    handleError(error, "Failed to fetch supervisor stock");
+  }
+};
+
+// fetchDto: { sourceSupervisorId, remark, transferList: [...same as transfer, ids of the source supervisor's rows] }
+export const fetchFromSupervisor = (fetchDto) =>
+  post(SELF_SUPERVISOR_FETCH_URL, fetchDto, "Failed to fetch stock from supervisor");
+
+// action dto: { remark, itemList: [{ supervisorInventoryId, source, quantity, stockQuantity, usedQuantity, transferMetadata }] }
+export const regenerateStock = (actionDto) => post(SELF_SUPERVISOR_REGENERATE_URL, actionDto, "Failed to regenerate stock");
+export const markDamaged = (actionDto) => post(SELF_SUPERVISOR_DAMAGE_URL, actionDto, "Failed to mark damaged");
+export const requestDamageReturn = (actionDto) => post(SELF_SUPERVISOR_DAMAGE_RETURN_URL, actionDto, "Failed to request damage return");
+
+export const fetchMyDamageReturns = () => get(SELF_SUPERVISOR_DAMAGE_RETURNS_URL, "Failed to fetch damage returns");
+
+// product master with packings, for claim
+export const fetchClaimProducts = () => get(SELF_SUPERVISOR_PRODUCTS_URL, "Failed to fetch products");
+
+// claimDto: { remark, claimList: [{ packingId, quantity, transferMetadata }] }
+export const claimStock = (claimDto) => post(SELF_SUPERVISOR_CLAIM_URL, claimDto, "Failed to claim stock");
+
+// every change of own stock
+export const fetchMyMovements = () => get(SELF_SUPERVISOR_MOVEMENTS_URL, "Failed to fetch stock history");

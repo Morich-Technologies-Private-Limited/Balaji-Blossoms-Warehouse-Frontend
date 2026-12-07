@@ -78,6 +78,36 @@ export const SELF_SUPERVISOR_TRANSFER_HISTORY_URL = `${API_BASE_URL}/supervisor/
 export const SELF_SUPERVISOR_RETURN_URL = `${API_BASE_URL}/supervisor/return-to-store`;
 export const PRODUCT_EXPIRY_PACKING_AVAILABILITY_URL = `${API_BASE_URL}/product/expiry/packing-availability`;
 
+// Logged-in supervisor: stock columns (stock / used / damaged), import, history
+export const SELF_SUPERVISOR_MANAGERS_URL = `${API_BASE_URL}/supervisor/managers`;
+export const SELF_SUPERVISOR_STORES_URL = `${API_BASE_URL}/supervisor/stores`;
+export const SELF_SUPERVISOR_SUPERVISORS_URL = `${API_BASE_URL}/supervisor/supervisors`;
+export const SELF_SUPERVISOR_TRANSFER_URL = `${API_BASE_URL}/supervisor/transfer-to-supervisor`;
+export const SELF_SUPERVISOR_REGENERATE_URL = `${API_BASE_URL}/supervisor/regenerate`;
+export const SELF_SUPERVISOR_DAMAGE_URL = `${API_BASE_URL}/supervisor/damage`;
+export const SELF_SUPERVISOR_DAMAGE_RETURN_URL = `${API_BASE_URL}/supervisor/damage-return`;
+export const SELF_SUPERVISOR_DAMAGE_RETURNS_URL = `${API_BASE_URL}/supervisor/damage-returns`;
+export const SELF_SUPERVISOR_OTHER_INVENTORY_URL = `${API_BASE_URL}/supervisor/supervisor-inventory`;
+export const SELF_SUPERVISOR_FETCH_URL = `${API_BASE_URL}/supervisor/fetch-from-supervisor`;
+export const SELF_SUPERVISOR_PRODUCTS_URL = `${API_BASE_URL}/supervisor/products`;
+export const SELF_SUPERVISOR_CLAIM_URL = `${API_BASE_URL}/supervisor/claim`;
+export const SELF_SUPERVISOR_MOVEMENTS_URL = `${API_BASE_URL}/supervisor/movements`;
+
+// Manager: supervisor stock history + damage return approvals (approved = damage audit report)
+export const SUPERVISOR_MOVEMENTS_URL = `${API_BASE_URL}/store/supervisor/movements`;
+// supervisor stock report (stock wise / supervisor wise) + Excel export
+export const SUPERVISOR_REPORT_STOCK_WISE_URL = `${API_BASE_URL}/store/supervisor/report/stock-wise`;
+export const SUPERVISOR_REPORT_SUPERVISOR_WISE_URL = `${API_BASE_URL}/store/supervisor/report/supervisor-wise`;
+export const SUPERVISOR_DAMAGE_RETURNS_URL = `${API_BASE_URL}/store/supervisor/damage-returns`;
+export const SUPERVISOR_DAMAGE_RETURN_ACTION_URL = `${API_BASE_URL}/store/supervisor/damage-returns/action`;
+
+// User defined product categories
+export const CATEGORY_LIST_URL = `${API_BASE_URL}/product/category/list`;
+export const CATEGORY_ADD_URL = `${API_BASE_URL}/product/category/add`;
+export const CATEGORY_UPDATE_URL = `${API_BASE_URL}/product/category/update`;
+export const CATEGORY_DELETE_URL = `${API_BASE_URL}/product/category/delete`;
+export const CATEGORY_ASSIGN_URL = `${API_BASE_URL}/product/category/assign`;
+
 // Main store -> sub store -> supervisor direct transfer
 export const SUPERVISOR_BY_STORE_URL = `${API_BASE_URL}/store/supervisor/by-store`;
 export const MAIN_TO_SUPERVISOR_TRANSFER_URL = `${API_BASE_URL}/product/main-store/supervisor/transfer-stock`;

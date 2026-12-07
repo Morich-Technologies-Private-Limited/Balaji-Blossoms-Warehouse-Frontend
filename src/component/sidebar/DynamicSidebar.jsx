@@ -131,6 +131,11 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
 
         // Release branch
         {
+          icon: 'bi-tags',
+          text: 'Categories',
+          link: '/admin/categories'
+        },
+        {
           icon: 'bi-person-badge',
           text: 'Supervisors',
           link: '/admin/supervisors'
@@ -139,6 +144,11 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           icon: 'bi-box-seam',
           text: 'Supervisor Inventory',
           link: '/admin/supervisor/inventory'
+        },
+        {
+          icon: 'bi-file-earmark-bar-graph',
+          text: 'Supervisor Report',
+          link: '/admin/supervisor/report'
         },
         {
           icon: 'bi-calendar-x',
@@ -203,6 +213,11 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           link: '/mainstore/product/add'
         },
         {
+          icon: 'bi-tags',
+          text: 'Categories',
+          link: '/mainstore/categories'
+        },
+        {
           icon: 'bi-boxes',
           text: 'Inventory View',
           link: '/mainstore/view/inventory'
@@ -223,6 +238,11 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           icon: 'bi-person-lines-fill',
           text: 'Supervisor Inventory',
           link: '/mainstore/supervisor/inventory'
+        },
+        {
+          icon: 'bi-file-earmark-bar-graph',
+          text: 'Supervisor Report',
+          link: '/mainstore/supervisor/report'
         },
         {
           icon: 'bi-clock-history',
@@ -304,6 +324,11 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           icon: 'bi-person-lines-fill',
           text: 'Supervisor Inventory',
           link: '/substore/supervisor/inventory'
+        },
+        {
+          icon: 'bi-file-earmark-bar-graph',
+          text: 'Supervisor Report',
+          link: '/substore/supervisor/report'
         },
         {
           icon: 'bi-database-fill-up',

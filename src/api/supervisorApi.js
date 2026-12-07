@@ -9,6 +9,9 @@ import {
   SUPERVISOR_USAGE_URL,
   SUPERVISOR_BY_STORE_URL,
   MAIN_TO_SUPERVISOR_TRANSFER_URL,
+  SUPERVISOR_MOVEMENTS_URL,
+  SUPERVISOR_DAMAGE_RETURNS_URL,
+  SUPERVISOR_DAMAGE_RETURN_ACTION_URL,
 } from "../constants/apiConstants";
 import { getSessionData } from "../component/utils/getSessionData";
 
@@ -87,6 +90,19 @@ export const fetchSupervisorUsage = (supervisorId, storeId) =>
 
 export const fetchSupervisorTransferHistory = (supervisorId, storeId) =>
   get(SUPERVISOR_TRANSFER_HISTORY_URL, withStore(supervisorId ? { supervisorId } : {}, storeId), "Failed to fetch supervisor transfer history");
+
+// every stock change (stock / used / damaged) of one supervisor, or of all supervisors of the store
+export const fetchSupervisorMovements = (supervisorId, storeId) =>
+  get(SUPERVISOR_MOVEMENTS_URL, withStore(supervisorId ? { supervisorId } : {}, storeId), "Failed to fetch supervisor stock history");
+
+// status: PENDING / APPROVED / REJECTED, all when omitted. APPROVED = damaged goods audit report.
+export const fetchDamageReturns = (status, storeId) =>
+  get(SUPERVISOR_DAMAGE_RETURNS_URL, withStore(status ? { status } : {}, storeId), "Failed to fetch damage returns");
+
+// action: APPROVED (removes damaged qty from supervisor, store stock unchanged) or REJECTED
+export const actOnDamageReturn = (requestId, action, remark, storeId) =>
+  post(SUPERVISOR_DAMAGE_RETURN_ACTION_URL, null, "Failed to update damage return",
+    withStore({ requestId, action, ...(remark ? { remark } : {}) }, storeId));
 
 /* ============ Main store: direct transfer to a sub store supervisor ============ */
 

@@ -8,8 +8,35 @@ import { findProductPackingWithoutInventory } from '../../api/findProductPacking
 import { CATEGORY_OPTIONS, CATEGORY_UNITS, UNIT_LABEL, isCountUnit, hasSinglePacking } from '../utils/units';
 import { deleteProductPacking } from '../../api/deleteProductPacking';
 import { showMessagePopUp } from '../modal/MessagePopUp';
+import { fetchCategories, assignProductCategory } from '../../api/categoryApi';
 
 const AddProduct = () => {
+  // user defined categories (every product has exactly one); `category` below is the unit type
+  const [categories, setCategories] = useState([]);
+  const [categoryId, setCategoryId] = useState('');
+  const [categoryIdError, setCategoryIdError] = useState('');
+  const [changeCategoryId, setChangeCategoryId] = useState('');
+
+  useEffect(() => {
+    fetchCategories()
+      .then(response => setCategories(response.data.payload || []))
+      .catch(error => console.error('Failed to load categories', error));
+  }, []);
+
+  const categoryName = (id) => categories.find(c => c.categoryId === Number(id))?.categoryName;
+
+  const handleChangeCategory = async () => {
+    if (!selectedProduct || !changeCategoryId || Number(changeCategoryId) === selectedProduct.categoryId) return;
+    try {
+      const response = await assignProductCategory(selectedProduct.productId, Number(changeCategoryId));
+      setSelectedProduct({ ...selectedProduct, categoryId: Number(changeCategoryId), categoryName: categoryName(changeCategoryId) });
+      setSubmitStatus({ type: 'success', message: response.data.message || 'Category changed' });
+      setTimeout(() => setSubmitStatus(null), 3000);
+    } catch (error) {
+      setSubmitStatus({ type: 'error', message: error.message });
+    }
+  };
+
   const [showCreateProductModal, setShowCreateProductModal] = useState(false);
   const [showManagePackingModal, setShowManagePackingModal] = useState(false);
   const [productName, setProductName] = useState('');
@@ -125,7 +152,12 @@ const AddProduct = () => {
     }
 
     if (!category) {
-      setCategoryError('Category is required');
+      setCategoryError('Unit type is required');
+      hasError = true;
+    }
+
+    if (!categoryId) {
+      setCategoryIdError('Category is required');
       hasError = true;
     }
 
@@ -136,7 +168,9 @@ const AddProduct = () => {
 
     const productData = {
       productName: productName.trim(),
-      category: category
+      category: category,
+      categoryId: Number(categoryId),
+      categoryName: categoryName(categoryId)
     };
 
     try {
@@ -152,8 +186,10 @@ const AddProduct = () => {
         setShowCreateProductModal(false);
         setProductName('');
         setCategory('');
+        setCategoryId('');
         setProductNameError('');
         setCategoryError('');
+        setCategoryIdError('');
         setTimeout(() => setSubmitStatus(null), 3000);
 
         // open the new product right away (shows its packing / lets you add packings)
@@ -219,6 +255,7 @@ const AddProduct = () => {
 
   const handleSelectProduct = async (product) => {
     setSelectedProduct(product);
+    setChangeCategoryId(product.categoryId ? String(product.categoryId) : '');
     setSearchResults([]);
     setSearchKey(product.productName);
     setShowDropdown(false);
@@ -536,7 +573,9 @@ const AddProduct = () => {
                         onMouseEnter={() => setHighlightedIndex(index)}
                       >
                         <div className={styles.productName}>{product.productName}</div>
-                       <div className={styles.productCategory}>{product.category}</div>
+                       <div className={styles.productCategory}>
+                         {product.categoryName || 'No category'} • {product.category}
+                       </div>
 
                       </div>
                     ))}
@@ -554,7 +593,23 @@ const AddProduct = () => {
 
             {selectedProduct && (
               <div className={styles.selectedProductBadge}>
-                <span>Selected: <strong>{selectedProduct.productName}</strong> ({selectedProduct.category})</span>
+                <span>
+                  Selected: <strong>{selectedProduct.productName}</strong> ({selectedProduct.category}) • Category:{' '}
+                  <select
+                    className={styles.formSelect}
+                    style={{ display: 'inline-block', width: 'auto', padding: '2px 8px', margin: '0 6px' }}
+                    value={changeCategoryId}
+                    onChange={(e) => setChangeCategoryId(e.target.value)}
+                  >
+                    <option value="">Select category</option>
+                    {categories.map(c => <option key={c.categoryId} value={c.categoryId}>{c.categoryName}</option>)}
+                  </select>
+                  {changeCategoryId && Number(changeCategoryId) !== selectedProduct.categoryId && (
+                    <button type="button" className={styles.btnCreateProduct} style={{ padding: '2px 10px' }} onClick={handleChangeCategory}>
+                      Change
+                    </button>
+                  )}
+                </span>
                 <button
                   onClick={() => {
                     setSelectedProduct(null);
@@ -747,6 +802,27 @@ const AddProduct = () => {
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>Category *</label>
                 <select
+                  className={`${styles.formSelect} ${categoryIdError ? styles.isInvalid : ''}`}
+                  value={categoryId}
+                  onChange={(e) => {
+                    setCategoryId(e.target.value);
+                    setCategoryIdError('');
+                  }}
+                >
+                  <option value="">{categories.length ? 'Select category' : 'No categories - add them under Categories'}</option>
+                  {categories.map(c => (
+                    <option key={c.categoryId} value={c.categoryId}>
+                      {c.categoryName} ({c.regenerable ? 'Reusable' : 'Single time use'})
+                    </option>
+                  ))}
+                </select>
+                {categoryIdError && (
+                  <div className={styles.invalidFeedback}>{categoryIdError}</div>
+                )}
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Unit Type *</label>
+                <select
                   className={`${styles.formSelect} ${categoryError ? styles.isInvalid : ''}`}
                   value={category}
                   onChange={(e) => {
@@ -754,7 +830,7 @@ const AddProduct = () => {
                     setCategoryError('');
                   }}
                 >
-                  <option value="">Select category</option>
+                  <option value="">Select unit type</option>
                   {CATEGORY_OPTIONS.map(option => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
@@ -772,8 +848,10 @@ const AddProduct = () => {
                   setShowCreateProductModal(false);
                   setProductName('');
                   setCategory('');
+                  setCategoryId('');
                   setProductNameError('');
                   setCategoryError('');
+                  setCategoryIdError('');
                 }}
               >
                 Cancel

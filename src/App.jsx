@@ -27,10 +27,12 @@ import ForgotPassword from "./component/auth/ForgotPassword";
 import ProductExpiry from "./component/stock/ProductExpiry";
 import Reminders from "./component/stock/Reminders";
 import SupervisorActivity from "./component/supervisor/SupervisorActivity";
+import SupervisorStockReport from "./component/supervisor/SupervisorStockReport";
 import SupervisorManagement from "./component/supervisor/SupervisorManagement";
 import SupervisorPortal from "./supervisor/SupervisorPortal";
 import InventoryCorrection from "./inventoryCorrection/InventoryCorrection";
 import InventoryCorrectionAdmin from "./inventoryCorrection/InventoryCorrectionAdmin";
+import CategoryManagement from "./component/category/CategoryManagement";
 
 
 /* ================= ROLE ↔ PATH MAP ================= */
@@ -308,6 +310,16 @@ function App() {
             }
           />
 
+          {/* Supervisor stock report: stock wise / supervisor wise, exportable (admin: all stores) */}
+          <Route
+            path="/:scope/supervisor/report"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN", "MAIN_STORE_MANAGER", "SUB_STORE_MANAGER"]}>
+                <SupervisorStockReport />
+              </ProtectedRoute>
+            }
+          />
+
 
           {/* ============ PRODUCT EXPIRY ============ */}
 
@@ -428,6 +440,18 @@ function App() {
 
 
   
+
+
+          {/* ============ PRODUCT CATEGORIES ============ */}
+
+          <Route
+            path="/:scope/categories"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN", "MAIN_STORE_MANAGER"]}>
+                <CategoryManagement />
+              </ProtectedRoute>
+            }
+          />
 
 
           {/* ============ CREATE STORE ============ */}

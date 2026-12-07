@@ -5,6 +5,9 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import { findTranfserHistoryStore } from '../../api/findTranfserHistoryStore';
 import { getSessionData } from '../utils/getSessionData';
 import { useStores } from '../../context/StoreContext';
+import { formatDate } from '../utils/date';
+import { notify } from '../utils/feedback';
+import { round3 } from '../utils/units';
 import { deleteStockTransfer } from '../../api/deleteStockTransfer';
 import { downloadTransferPdf } from '../../api/downloadTransferPdf';
 import { showMessagePopUp } from '../modal/MessagePopUp';
@@ -63,7 +66,7 @@ const StockTransferHistory = () => {
         const response = await findTranfserHistoryStore(selectedStore.storeId);
 
         if (response.data.status != "SUCCESS") {
-          showMessagePopUp(response.data.status ||"FAILED", response.data.message || "Unable to import stock", response.data.errorList || []);
+          notify.error(response.data.message || "Unable to find transfer");
           return;
         }
 
@@ -324,10 +327,6 @@ const isWithinOneHour = (transferDate) => {
     setExpandedRows(new Set());
   };
 
-  const formatDate = (dateString) => {
-    const date = new Date(dateString);
-    return date.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
-  };
 
 
     const handleExport = async () => {
@@ -737,14 +736,14 @@ const isWithinOneHour = (transferDate) => {
                                       <tr>
                                         <td>{stock.productName}</td>
                                         <td>{stock.packingSize} {formatPackingUnit(stock.packingUnit)}</td>
-                                        <td className={styles.hideOnMobile}>{stock.currentQuantity}</td>
+                                        <td className={styles.hideOnMobile}>{round3(stock.currentQuantity)}</td>
                                         <td className={styles.highlight}>
                                           {transfer.transferType === 'OUT'
-                                            ? stock.outgoingQuantity
-                                            : stock.incomingQuantity}{' '}
+                                            ? round3(stock.outgoingQuantity)
+                                            : round3(stock.incomingQuantity)}{' '}
                                           {formatPackingUnit(stock.packingUnit)}
                                         </td>
-                                        <td><strong>{stock.finalRemainingQuantity} {formatPackingUnit(stock.packingUnit)}</strong></td>
+                                        <td><strong>{round3(stock.finalRemainingQuantity)} {formatPackingUnit(stock.packingUnit)}</strong></td>
                                         <td className={styles.hideOnMobile}>
                                           {transfer.transferType === 'OUT'
                                             ? stock.outgoingBags

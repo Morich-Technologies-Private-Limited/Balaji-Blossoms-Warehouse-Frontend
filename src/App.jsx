@@ -15,15 +15,22 @@ import AddProduct from "./component/mainstore/AddProduct";
 import UnauthorizedPage from "./component/auth/UnauthorizedPage";
 import ShopTransfer from "./component/mainstore/ShopTransfer";
 import StockImport from "./component/mainstore/StockImport";
-import SupervisorTransfer from "./component/mainstore/SupervisorTransfer";
 import Dashboard from "./component/mainstore/Dashboard";
 import CreateStore from "./component/admin/CreateStore";
 import RequestView from "./component/admin/RequestView";
 import UserManagement from "./component/admin/UserManagment";
 import MessagePopUp from "./component/modal/MessagePopUp";
-import StockImportSubstore from "./component/mainstore/StockImportSubstore";
 import AdminDashboard from "./component/admin/AdminDashboard";
 import ForgotPassword from "./component/auth/ForgotPassword";
+
+// ===== Release branch =====
+import ProductExpiry from "./component/stock/ProductExpiry";
+import Reminders from "./component/stock/Reminders";
+import SupervisorActivity from "./component/supervisor/SupervisorActivity";
+import SupervisorManagement from "./component/supervisor/SupervisorManagement";
+import SupervisorPortal from "./supervisor/SupervisorPortal";
+import InventoryCorrection from "./inventoryCorrection/InventoryCorrection";
+import InventoryCorrectionAdmin from "./inventoryCorrection/InventoryCorrectionAdmin";
 
 
 /* ================= ROLE ↔ PATH MAP ================= */
@@ -32,12 +39,14 @@ const ROLE_PATH_MAP = {
   mainstore: "MAIN_STORE_MANAGER",
   substore: "SUB_STORE_MANAGER",
   storehouse: "SHOP_MANAGER",
+  supervisor: "SUPERVISOR",
 };
+
 
 /* ================= PROTECTED ROUTE ================= */
 const ProtectedRoute = ({ allowedRoles, children }) => {
   const user = JSON.parse(sessionStorage.getItem("user"));
-  const { scope } = useParams(); // admin | mainstore | substore
+  const { scope } = useParams();
 
   if (!user) {
     return <Navigate to="/login" replace />;
@@ -47,9 +56,10 @@ const ProtectedRoute = ({ allowedRoles, children }) => {
     return <Navigate to="/unauthorized" replace />;
   }
 
-  // If route has dynamic scope, validate it
+  // Validate dynamic scope when present
   if (scope) {
     const expectedRole = ROLE_PATH_MAP[scope];
+
     if (expectedRole && expectedRole !== user.userRole) {
       return <Navigate to="/unauthorized" replace />;
     }
@@ -58,6 +68,7 @@ const ProtectedRoute = ({ allowedRoles, children }) => {
   return children;
 };
 
+
 function App() {
   const location = useLocation();
   const pathname = location.pathname;
@@ -65,31 +76,46 @@ function App() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(true);
   const [isMobile, setIsMobile] = useState(false);
 
+
+  /* ================= RESPONSIVE SIDEBAR ================= */
   useEffect(() => {
     const checkMobile = () => {
       const mobile = window.innerWidth <= 768;
+
       setIsMobile(mobile);
       setIsSidebarOpen(!mobile);
     };
 
     checkMobile();
+
     window.addEventListener("resize", checkMobile);
+
     return () => window.removeEventListener("resize", checkMobile);
   }, []);
 
-  /* ================= ROLE FROM SESSION (NOT URL) ================= */
+
+  /* ================= ROLE FROM SESSION ================= */
   useEffect(() => {
-    const authPages = ["/", "/login", "/register", "/unauthorized"];
+    const authPages = [
+      "/",
+      "/login",
+      "/register",
+      "/unauthorized",
+    ];
+
     if (authPages.includes(pathname)) {
       setUserRole(null);
       return;
     }
 
     const user = JSON.parse(sessionStorage.getItem("user"));
+
     setUserRole(user?.userRole || null);
   }, [pathname]);
 
+
   const showSidebar = Boolean(userRole);
+
 
   return (
     <>
@@ -114,7 +140,9 @@ function App() {
         <Routes>
 
           {/* ============ PUBLIC ============ */}
+
           <Route path="/" element={<LoginForm />} />
+
           <Route path="/login" element={<LoginForm />} />
           <Route path="/forgot-password" element={<ForgotPassword />} />
           
@@ -122,6 +150,7 @@ function App() {
           
 
           {/* ============ ADMIN ============ */}
+
           <Route
             path="/admin"
             element={
@@ -158,39 +187,17 @@ function App() {
             }
           />
 
+          {/* ============ COMMON DASHBOARD ============ */}
 
-
-           <Route
-            path="/mainstore/import"
-            element={
-              <ProtectedRoute allowedRoles={["MAIN_STORE_MANAGER"]}>
-                <StockImport />
-              </ProtectedRoute>
-            }
-            />
-
-
-            {/* ============ Temporary routes need to remove in Production ============ */}
-         
           <Route
-            path="/substore/import"
-            element={
-              <ProtectedRoute allowedRoles={["SUB_STORE_MANAGER"]}>
-                <StockImportSubstore />
-              </ProtectedRoute>
-            }
-          />
-
-
-
-
-          {/* ============  COMMON ROUTE  ============ */}
-         
-         
-            <Route
             path="/:scope/"
             element={
-              <ProtectedRoute allowedRoles={["MAIN_STORE_MANAGER", "SUB_STORE_MANAGER"]}>
+              <ProtectedRoute
+                allowedRoles={[
+                  "MAIN_STORE_MANAGER",
+                  "SUB_STORE_MANAGER",
+                ]}
+              >
                 <Dashboard />
               </ProtectedRoute>
             }
@@ -220,6 +227,9 @@ function App() {
             }
           />
 
+
+          {/* ============ INVENTORY ============ */}
+
           <Route
             path="/:scope/view/inventory"
             element={
@@ -236,27 +246,169 @@ function App() {
           />
 
 
+          {/* ============ STORE TRANSFER ============ */}
 
           <Route
             path="/:scope/transfer"
             element={
-              <ProtectedRoute allowedRoles={["MAIN_STORE_MANAGER","SUB_STORE_MANAGER"]}>
+              <ProtectedRoute
+                allowedRoles={[
+                  "MAIN_STORE_MANAGER",
+                  "SUB_STORE_MANAGER",
+                ]}
+              >
                 <ShopTransfer />
               </ProtectedRoute>
             }
           />
 
-    
 
-      <Route
-            path="/:scope/supervisor/transfer"
+          {/* ============ SUB STORE OUT ENTRY (own supervisors only) ============ */}
+
+          <Route
+            path="/:scope/out-entry"
             element={
-              <ProtectedRoute allowedRoles={["ADMIN","SUB_STORE_MANAGER"]}>
-                <SupervisorTransfer />
+              <ProtectedRoute allowedRoles={["SUB_STORE_MANAGER"]}>
+                <ShopTransfer ownSupervisorOnly />
               </ProtectedRoute>
             }
-          /> 
+          />
 
+
+          {/* ============ STOCK IMPORT ============ */}
+
+          <Route
+            path="/:scope/import"
+            element={
+              <ProtectedRoute
+                allowedRoles={[
+                  "MAIN_STORE_MANAGER",
+                  "SUB_STORE_MANAGER",
+                ]}
+              >
+                <StockImport />
+              </ProtectedRoute>
+            }
+          />
+
+
+          {/* Manager/Admin view of supervisor inventory (own store's supervisors) */}
+          <Route
+            path="/:scope/supervisor/inventory"
+            element={
+              <ProtectedRoute
+                allowedRoles={[
+                  "ADMIN",
+                  "MAIN_STORE_MANAGER",
+                  "SUB_STORE_MANAGER",
+                ]}
+              >
+                <SupervisorActivity />
+              </ProtectedRoute>
+            }
+          />
+
+
+          {/* ============ PRODUCT EXPIRY ============ */}
+
+          <Route
+            path="/:scope/product/expiry"
+            element={
+              <ProtectedRoute
+                allowedRoles={[
+                  "ADMIN",
+                  "MAIN_STORE_MANAGER",
+                  "SUB_STORE_MANAGER",
+                ]}
+              >
+                <ProductExpiry />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* expiring stock + in entries missing expiry / rack */}
+          <Route
+            path="/:scope/reminders"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN", "MAIN_STORE_MANAGER", "SUB_STORE_MANAGER"]}>
+                <Reminders />
+              </ProtectedRoute>
+            }
+          />
+
+
+          {/* ============ INVENTORY CORRECTION ============ */}
+
+          <Route
+            path="/admin/inventory-correction"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN"]}>
+                <InventoryCorrectionAdmin />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/:scope/inventory-correction"
+            element={
+              <ProtectedRoute
+                allowedRoles={[
+                  "MAIN_STORE_MANAGER",
+                  "SUB_STORE_MANAGER",
+                ]}
+              >
+                <InventoryCorrection />
+              </ProtectedRoute>
+            }
+          />
+
+
+          {/* ============ SUPERVISOR MANAGEMENT ============ */}
+
+          <Route
+            path="/:scope/supervisors"
+            element={
+              <ProtectedRoute
+                allowedRoles={[
+                  "ADMIN",
+                  "SUB_STORE_MANAGER",
+                ]}
+              >
+                <SupervisorManagement />
+              </ProtectedRoute>
+            }
+          />
+
+
+          {/* ============ SUPERVISOR PORTAL ============ */}
+
+          <Route
+            path="/supervisor/stock"
+            element={
+              <ProtectedRoute allowedRoles={["SUPERVISOR"]}>
+                <SupervisorPortal key="stock" view="stock" />
+              </ProtectedRoute>
+            }
+          />
+
+          <Route
+            path="/supervisor/history"
+            element={
+              <ProtectedRoute allowedRoles={["SUPERVISOR"]}>
+                <SupervisorPortal key="history" view="history" />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* old supervisor URLs -> the two pages above */}
+          <Route path="/supervisor/log-usage" element={<Navigate to="/supervisor/stock" replace />} />
+          <Route path="/supervisor/return" element={<Navigate to="/supervisor/stock" replace />} />
+          <Route path="/supervisor/my/inventory" element={<Navigate to="/supervisor/stock" replace />} />
+          <Route path="/supervisor/usage" element={<Navigate to="/supervisor/history" replace />} />
+          <Route path="/supervisor/received" element={<Navigate to="/supervisor/history" replace />} />
+
+
+          {/* ============ ADD PRODUCT ============ */}
 
           <Route
             path="/:scope/product/add"
@@ -277,7 +429,9 @@ function App() {
 
   
 
-          {/* ============ STORE HOUSE ============ */}
+
+          {/* ============ CREATE STORE ============ */}
+
           <Route
             path="/admin/create/store"
             element={
@@ -287,9 +441,14 @@ function App() {
             }
           />
 
+
           {/* ============ UNAUTHORIZED ============ */}
-           <Route path="/unauthorized" element={<UnauthorizedPage />} />
-     
+
+          <Route
+            path="/unauthorized"
+            element={<UnauthorizedPage />}
+          />
+
         </Routes>
 
       </div>

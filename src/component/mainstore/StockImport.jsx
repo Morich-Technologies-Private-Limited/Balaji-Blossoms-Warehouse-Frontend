@@ -4,6 +4,8 @@ import styles from './StockImport.module.css';
 import { findProducts } from '../../api/findProducts';
 import { findProductsPacking } from '../../api/findProductsPacking';
 import { importProduct } from '../../api/importProduct';
+import { notify, confirmAction } from '../utils/feedback';
+import { round3, isCountUnit, hasLoosePieces, packsToStock, stockToPacks, piecesToStock, packName, PIECES_LABEL } from '../utils/units';
 import { showMessagePopUp } from '../modal/MessagePopUp';
 
 const StockImport = () => {
@@ -73,13 +75,28 @@ const StockImport = () => {
   // Calculate quantity based on input type (bags or direct quantity)
   const calculateQuantity = (item) => {
     if (item.inputType === 'bags') {
+      // bags x packing size (KG / L); packets of a count unit are the stock quantity itself
       if (!item.noOfBags || !item.packingSize) return 0;
-      return parseFloat(item.noOfBags) * parseFloat(item.packingSize);
+      return round3(packsToStock(item.noOfBags, item.packingUnit, item.packingSize));
     } else {
       if (!item.directQuantity) return 0;
-      return convertToDefaultUnit(item.directQuantity, item.inputUnit, item.defaultUnit);
+      return directToStock(item, item.directQuantity, item.inputUnit);
     }
   };
+
+  // Direct quantity -> stock quantity.
+  // Count units: loose pieces / packing size (20 pens of a 25 packet = 0.8 PACKET). KG / L: unit conversion.
+  const directToStock = (item, value, inputUnit) => {
+    if (isCountUnit(item.packingUnit)) {
+      return round3(piecesToStock(value, item.packingSize));
+    }
+    return convertToDefaultUnit(value, inputUnit, item.defaultUnit);
+  };
+
+  const directUnitLabel = (item, unit) => (hasLoosePieces(item.packingUnit, item.packingSize) ? PIECES_LABEL : getUnitDisplay(unit));
+
+  // a count unit with packing size 1 (NOS) has nothing to split: one way of entering only
+  const singleInputType = (packingUnit, packingSize) => isCountUnit(packingUnit) && !hasLoosePieces(packingUnit, packingSize);
 
   // Validate numeric input
   const handleNumericInput = (e) => {
@@ -180,7 +197,7 @@ const StockImport = () => {
     const packingOptions = await fetchPackingForProduct(product.productId);
     
     if (packingOptions.length === 0) {
-      alert('No packing options available for this product');
+      notify.warning('No packing options available for this product');
       setShowDropdown(false);
       setSearchKey('');
       return;
@@ -200,7 +217,9 @@ const StockImport = () => {
       packingSize: '',
       packingUnit: '',
       quantity: 0,
-      packingOptions: packingOptions
+      packingOptions: packingOptions,
+      expiryDate: '', // optional - creates an expiry note for this stock
+      rackId: ''      // optional
     };
 
     setImportItems([...importItems, newItem]);
@@ -224,7 +243,7 @@ const StockImport = () => {
         );
 
         if (duplicateExists) {
-          alert('This product with the same packing size is already added to the import list');
+          notify.warning('This product with the same packing size is already added to the import list');
           return item;
         }
 
@@ -235,6 +254,9 @@ const StockImport = () => {
           updated.packingUnit = packing.packingUnit;
           updated.defaultUnit = packing.packingUnit;
           updated.inputUnit = packing.packingUnit;
+          if (singleInputType(packing.packingUnit, packing.packingSize)) {
+            updated.inputType = 'quantity';
+          }
           updated.noOfBags = '';
           updated.directQuantity = '';
           updated.quantity = 0;
@@ -242,14 +264,22 @@ const StockImport = () => {
       }
 
       if (field === 'inputType') {
+        if (singleInputType(item.packingUnit, item.packingSize)) {
+          updated.inputType = 'quantity';
+        }
         updated.noOfBags = '';
         updated.directQuantity = '';
         updated.quantity = 0;
       }
 
       if (field === 'noOfBags') {
-        const intValue = value === '' ? '' : Math.floor(parseFloat(value) || 0);
-        updated.noOfBags = intValue === 0 ? '' : intValue.toString();
+        if (isCountUnit(updated.packingUnit)) {
+          // packets can be a fraction (2.5 packets)
+          updated.noOfBags = /^\d*\.?\d{0,3}$/.test(value) ? value : item.noOfBags;
+        } else {
+          const intValue = value === '' ? '' : Math.floor(parseFloat(value) || 0);
+          updated.noOfBags = intValue === 0 ? '' : intValue.toString();
+        }
         updated.quantity = calculateQuantity(updated);
       }
 
@@ -257,18 +287,14 @@ const StockImport = () => {
         const numValue = parseFloat(value) || 0;
         updated.directQuantity = value;
         
-        const quantityInDefaultUnit = convertToDefaultUnit(numValue, updated.inputUnit, updated.defaultUnit);
+        const quantityInDefaultUnit = directToStock(updated, numValue, updated.inputUnit);
         updated.quantity = quantityInDefaultUnit;
       }
 
       if (field === 'inputUnit') {
         updated.inputUnit = value;
         if (updated.directQuantity) {
-          const quantityInDefaultUnit = convertToDefaultUnit(
-            parseFloat(updated.directQuantity), 
-            value, 
-            updated.defaultUnit
-          );
+          const quantityInDefaultUnit = directToStock(updated, parseFloat(updated.directQuantity), value);
           updated.quantity = quantityInDefaultUnit;
         }
       }
@@ -278,9 +304,14 @@ const StockImport = () => {
   };
 
   // Delete item
-  const handleDelete = (id) => {
-    if (window.confirm('Are you sure you want to delete this item?')) {
-      setImportItems(importItems.filter(item => item.id !== id));
+  const handleDelete = async (id) => {
+    const confirmed = await confirmAction('Are you sure you want to delete this item?', {
+      title: 'Remove item',
+      confirmText: 'Delete',
+      danger: true,
+    });
+    if (confirmed) {
+      setImportItems(items => items.filter(item => item.id !== id));
     }
   };
 
@@ -338,7 +369,7 @@ const StockImport = () => {
       );
 
       if (invalidItems.length > 0) {
-        alert("Please fill all required fields for all items");
+        notify.warning("Please fill all required fields for all items");
         return;
       }
 
@@ -356,7 +387,7 @@ const StockImport = () => {
           if (item.inputType === 'bags') {
             // For bags import
             // unitTransferred = total weight / packing size = number of bags
-            const numberOfBags = item.quantity / parseFloat(item.packingSize);
+            const numberOfBags = stockToPacks(item.quantity, item.packingUnit, item.packingSize);
             
             transferMetadata = {
               transferType: 'bags',
@@ -367,12 +398,12 @@ const StockImport = () => {
           } else {
             // For weight/quantity import
             // unitTransferred = total weight / packing size = equivalent bags
-            const equivalentBags = item.quantity / parseFloat(item.packingSize);
+            const equivalentBags = stockToPacks(item.quantity, item.packingUnit, item.packingSize);
             
             transferMetadata = {
               transferType: 'weight',
               transferUnit: item.inputUnit, // User selected unit (KILOGRAM, GRAM, LITER, MILLILITER)
-              weight: `${Number(item.directQuantity).toFixed(2)} ${item.inputUnit}`,
+              weight: `${Number(item.directQuantity).toFixed(2)} ${hasLoosePieces(item.packingUnit, item.packingSize) ? PIECES_LABEL : item.inputUnit}`,
               unit: String(equivalentBags.toFixed(2)) // Equivalent bags rounded to 2 decimals
             };
           }
@@ -380,16 +411,29 @@ const StockImport = () => {
           return {
             packingId: Number(item.packingId),
             productId: Number(item.productId),
-            quantityToTransfer: Number(item.quantity),
-            transferMetadata: transferMetadata
+            quantityToTransfer: round3(item.quantity), // max 3 decimals
+            transferMetadata: transferMetadata,
+            expiryDate: item.expiryDate || null,
+            rackId: item.rackId.trim() || null
           };
         }),
       };
 
+      const rackWithoutExpiry = importItems.some(item => item.rackId.trim() && !item.expiryDate);
+      if (rackWithoutExpiry) {
+        const proceed = await confirmAction("Rack No is saved only with an Expiry Date. Continue without saving those rack numbers?", {
+          title: 'Rack numbers will not be saved',
+          confirmText: 'Continue',
+        });
+        if (!proceed) return;
+      }
+
+      console.log("Import DTO:", importDto);
+
       const response = await importProduct(importDto);
 
       if (response.data.status === "SUCCESS") {
-         showMessagePopUp(response.data.status, response.data.message, response.data.errorList || []);
+        notify.success(response.data.message || "Stock imported successfully!");
         // Reset form
         setImportItems([]);
         setSenderCompanyName('');
@@ -398,12 +442,12 @@ const StockImport = () => {
         setContact('');
         setReceiverName('');
       } else {
-        showMessagePopUp(response.data.status ||"FAILED", response.data.message || "Unable to import stock", response.data.errorList || []);
+        notify.error(response.data.message || "Unable to import stock");
       }
 
     } catch (error) {
       console.error("Import failed:", error);
-      showMessagePopUp("FAILED", error.message || "Stock import failed", []);
+      notify.error(error.message || "Stock import failed");
     }
   };
 
@@ -555,6 +599,8 @@ const StockImport = () => {
                 <th>Input Type</th>
                 <th>Input</th>
                 <th>Import Qty</th>
+                <th>Expiry Date <small>(optional)</small></th>
+                <th>Rack No <small>(optional)</small></th>
                 <th>Actions</th>
               </tr>
             </thead>
@@ -586,8 +632,12 @@ const StockImport = () => {
                         onChange={(e) => updateItem(item.id, 'inputType', e.target.value)}
                         disabled={!item.packingId}
                       >
-                        <option value="bags">Bags/Bottles</option>
-                        <option value="quantity">Direct Quantity</option>
+                        {!singleInputType(item.packingUnit, item.packingSize) && (
+                          <option value="bags">{isCountUnit(item.packingUnit) ? packName(item.packingUnit) : 'Bags/Bottles'}</option>
+                        )}
+                        <option value="quantity">
+                          {hasLoosePieces(item.packingUnit, item.packingSize) ? `Direct Quantity (${PIECES_LABEL.toLowerCase()})` : 'Direct Quantity'}
+                        </option>
                       </select>
                     </td>
 
@@ -629,7 +679,7 @@ const StockImport = () => {
                           >
                             {item.defaultUnit && getAvailableUnits(item.defaultUnit).map(unit => (
                               <option key={unit} value={unit}>
-                                {getUnitDisplay(unit)}
+                                {directUnitLabel(item, unit)}
                               </option>
                             ))}
                           </select>
@@ -646,7 +696,28 @@ const StockImport = () => {
                         '-'
                       )}
                     </td>
-                    
+
+                    <td>
+                      <input
+                        type="date"
+                        className={styles.tableInput}
+                        value={item.expiryDate}
+                        onChange={(e) => updateItem(item.id, 'expiryDate', e.target.value)}
+                        disabled={!item.packingId}
+                      />
+                    </td>
+
+                    <td>
+                      <input
+                        type="text"
+                        className={styles.tableInput}
+                        placeholder="e.g. R-12"
+                        value={item.rackId}
+                        onChange={(e) => updateItem(item.id, 'rackId', e.target.value)}
+                        disabled={!item.packingId}
+                      />
+                    </td>
+
                     <td>
                       <button
                         className={styles.deleteBtn}
@@ -660,7 +731,7 @@ const StockImport = () => {
                 ))
               ) : (
                 <tr>
-                  <td colSpan="7" className={styles.emptyRow}>
+                  <td colSpan="9" className={styles.emptyRow}>
                     <Package size={48} />
                     <p>No items added yet. Search and add products to create an import.</p>
                   </td>

@@ -3,9 +3,11 @@ import axios from "axios";
 
 const getNavLinkByRole = (userRole) => {
   const navLinks = {
+    // must match an existing route in App.jsx (same as the sidebar "Home" links)
     ADMIN: "/admin",
-    MAIN_STORE_MANAGER: "/mainstore",
-    SUB_STORE_MANAGER: "/substore",
+    MAIN_STORE_MANAGER: "/mainstore/dashboard",
+    SUB_STORE_MANAGER: "/substore/dashboard",
+    SUPERVISOR: "/supervisor/stock",
     SUB_STORE_SUPERVISOR: "/sales/substore",
     SHOP_MANAGER: "/shop",
   };
@@ -67,6 +69,8 @@ export const devModeLogin = (role) => {
     userId: user.userId,
     name: user.name,
     userRole: user.userRole,
+    contactNumber: user.contactNumber,
+    storeId: user.storeId,
   }));
 
   sessionStorage.setItem("token", user.token);
@@ -84,6 +88,7 @@ export const devModeLogin = (role) => {
 export const loginApi = async (userId, password) => {
   try {
     const response = await axios.get(LOGIN_URL, {
+      showLoader: true, // login is a GET but the user must wait for it
       params: {userId, password},
     });
 
@@ -96,6 +101,10 @@ export const loginApi = async (userId, password) => {
         userId: user.userId,
         name: user.name,
         userRole: user.userRole,
+        contactNumber: user.contactNumber,
+        storeId: user.storeId,
+        storeName: user.storeName,
+        storeType: user.storeType,
       }));
 
       sessionStorage.setItem("token", user.token);

@@ -7,10 +7,14 @@ import {
   CATEGORY_ASSIGN_URL,
   CATEGORY_ASSIGN_BULK_URL,
   CATEGORY_PRODUCTS_URL,
+  CATEGORY_FEATURE_ADD_URL,
+  CATEGORY_FEATURE_UPDATE_URL,
+  CATEGORY_FEATURE_DELETE_URL,
 } from "../constants/apiConstants";
 import { getSessionData } from "../component/utils/getSessionData";
 
-// User defined product categories: { categoryId, categoryName, description, regenerable, usable, damageReturnToStore, productCount }
+// User defined product categories: { categoryId, categoryName, description, productCount, features: [feature] }
+// Feature (rule set inside a category): { featureId, categoryId, featureName, description, regenerable, usable, damageReturnToStore, productCount }
 
 const authHeaders = () => {
   const { token } = getSessionData();
@@ -39,23 +43,34 @@ const call = async (request, fallbackMessage) => {
 export const fetchCategories = () =>
   call(() => axios.get(CATEGORY_LIST_URL, { headers: authHeaders() }), "Failed to fetch categories");
 
+// new category with its first features: { categoryName, description, features: [..] }
 export const addCategory = (category) =>
   call(() => axios.post(CATEGORY_ADD_URL, category, { headers: authHeaders() }), "Failed to add category");
 
+// name and description only
 export const updateCategory = (category) =>
   call(() => axios.put(CATEGORY_UPDATE_URL, category, { headers: authHeaders() }), "Failed to update category");
 
 export const deleteCategory = (categoryId) =>
   call(() => axios.delete(CATEGORY_DELETE_URL, { params: { categoryId }, headers: authHeaders() }), "Failed to delete category");
 
-// move a product to another category
-export const assignProductCategory = (productId, categoryId) =>
-  call(() => axios.patch(CATEGORY_ASSIGN_URL, null, { params: { productId, categoryId }, headers: authHeaders() }), "Failed to change category");
+export const addFeature = (feature) =>
+  call(() => axios.post(CATEGORY_FEATURE_ADD_URL, feature, { headers: authHeaders() }), "Failed to add feature");
 
-// move several products to one category at once
-export const assignCategoryToProducts = (categoryId, productIds) =>
-  call(() => axios.patch(CATEGORY_ASSIGN_BULK_URL, { categoryId, productIds }, { headers: authHeaders() }), "Failed to change category");
+export const updateFeature = (feature) =>
+  call(() => axios.put(CATEGORY_FEATURE_UPDATE_URL, feature, { headers: authHeaders() }), "Failed to update feature");
 
-// every product with its category: [{ productId, productName, category (unit type), categoryId, categoryName }]
+export const deleteFeature = (featureId) =>
+  call(() => axios.delete(CATEGORY_FEATURE_DELETE_URL, { params: { featureId }, headers: authHeaders() }), "Failed to delete feature");
+
+// move a product to another category feature (featureId may be left out when the category has one feature)
+export const assignProductCategory = (productId, categoryId, featureId) =>
+  call(() => axios.patch(CATEGORY_ASSIGN_URL, null, { params: { productId, categoryId, featureId }, headers: authHeaders() }), "Failed to change category");
+
+// move several products to one category feature at once
+export const assignCategoryToProducts = (categoryId, featureId, productIds) =>
+  call(() => axios.patch(CATEGORY_ASSIGN_BULK_URL, { categoryId, featureId, productIds }, { headers: authHeaders() }), "Failed to change category");
+
+// every product with its category and feature: [{ productId, productName, category (unit type), categoryId, categoryName, featureId, featureName }]
 export const fetchProductsWithCategory = () =>
   call(() => axios.get(CATEGORY_PRODUCTS_URL, { headers: authHeaders() }), "Failed to fetch products");

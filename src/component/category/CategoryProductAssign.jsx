@@ -4,6 +4,8 @@ import styles from './Category.module.css';
 import CategoryModal from './CategoryModal';
 import { fetchProductsWithCategory, assignCategoryToProducts } from '../../api/categoryApi';
 import { notify, confirmAction } from '../utils/feedback';
+import FeatureOptions from './FeatureOptions';
+import { findFeature } from './categoryConstants';
 
 const NO_CATEGORY = 'none';
 
@@ -18,7 +20,10 @@ const CategoryProductAssign = ({ categories, initialFilter = '', initialTarget =
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState(initialFilter); // '' = all, 'none' = without category, else id
   const [selected, setSelected] = useState(() => new Set());
-  const [targetCategoryId, setTargetCategoryId] = useState(initialTarget);
+  const [targetFeatureId, setTargetFeatureId] = useState(() => {
+    const features = categories.find(c => String(c.categoryId) === initialTarget)?.features || [];
+    return features.length === 1 ? String(features[0].featureId) : '';
+  });
   const [saving, setSaving] = useState(false);
 
   const load = () =>
@@ -36,7 +41,7 @@ const CategoryProductAssign = ({ categories, initialFilter = '', initialTarget =
     (!filterCategory ||
       (filterCategory === NO_CATEGORY ? !p.categoryId : String(p.categoryId) === filterCategory)) &&
     (!key || String(p.productId).includes(key) || p.productName?.toLowerCase().includes(key) ||
-      p.categoryName?.toLowerCase().includes(key))
+      p.categoryName?.toLowerCase().includes(key) || p.featureName?.toLowerCase().includes(key))
   );
 
   const allVisibleSelected = visible.length > 0 && visible.every(p => selected.has(p.productId));
@@ -54,19 +59,19 @@ const CategoryProductAssign = ({ categories, initialFilter = '', initialTarget =
     setSelected(next);
   };
 
-  const target = categories.find(c => String(c.categoryId) === targetCategoryId);
+  const { category: target, feature: targetFeature } = findFeature(categories, targetFeatureId);
 
   const assign = async () => {
     if (!selected.size || !target) return;
     const confirmed = await confirmAction(
-      `Move ${selected.size} product${selected.size === 1 ? '' : 's'} to ${target.categoryName}? ` +
-      'Their supervisor stock follows the new category rules from now on.',
+      `Move ${selected.size} product${selected.size === 1 ? '' : 's'} to ${target.categoryName} / ${targetFeature.featureName}? ` +
+      'Their supervisor stock follows the new feature rules from now on.',
       { title: 'Assign category', confirmText: 'Assign' }
     );
     if (!confirmed) return;
     try {
       setSaving(true);
-      const response = await assignCategoryToProducts(target.categoryId, [...selected]);
+      const response = await assignCategoryToProducts(target.categoryId, targetFeature.featureId, [...selected]);
       notify.success(response.data.message || 'Category assigned');
       setSelected(new Set());
       await Promise.all([load(), onChanged?.()]);
@@ -90,17 +95,13 @@ const CategoryProductAssign = ({ categories, initialFilter = '', initialTarget =
       </span>
       <select
         className={styles.input}
-        style={{ width: 'auto', minWidth: 240 }}
-        value={targetCategoryId}
-        onChange={(e) => setTargetCategoryId(e.target.value)}
-        aria-label="Category to move the selected products to"
+        style={{ width: 'auto', minWidth: 300 }}
+        value={targetFeatureId}
+        onChange={(e) => setTargetFeatureId(e.target.value)}
+        aria-label="Category feature to move the selected products to"
       >
-        <option value="">Move to category...</option>
-        {categories.map(c => (
-          <option key={c.categoryId} value={String(c.categoryId)}>
-            {c.categoryName} ({c.regenerable ? 'Reusable' : 'Single use'})
-          </option>
-        ))}
+        <option value="">Move to category / feature...</option>
+        <FeatureOptions categories={categories} />
       </select>
       <button className={styles.btnOutline} onClick={onClose} disabled={saving}>Close</button>
       <button className={styles.btnPrimary} onClick={assign} disabled={saving || !selected.size || !target}>
@@ -112,7 +113,7 @@ const CategoryProductAssign = ({ categories, initialFilter = '', initialTarget =
   return (
     <CategoryModal
       title="Assign Products to Category"
-      subtitle="Tick the products, choose a category at the bottom and click Assign"
+      subtitle="Tick the products, choose a category feature at the bottom and click Assign"
       width={1000}
       busy={saving}
       onClose={onClose}
@@ -122,7 +123,7 @@ const CategoryProductAssign = ({ categories, initialFilter = '', initialTarget =
         <div className={styles.search}>
           <Search size={18} color="#64748b" />
           <input
-            placeholder="Search product code, name or category"
+            placeholder="Search product code, name, category or feature"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             autoFocus
@@ -160,7 +161,7 @@ const CategoryProductAssign = ({ categories, initialFilter = '', initialTarget =
               <th>Item Code</th>
               <th>Item Name</th>
               <th>Unit Type</th>
-              <th>Current Category</th>
+              <th>Current Category / Feature</th>
             </tr>
           </thead>
           <tbody>
@@ -183,7 +184,9 @@ const CategoryProductAssign = ({ categories, initialFilter = '', initialTarget =
                 <td>{p.productId}</td>
                 <td>{p.productName}</td>
                 <td className={styles.muted}>{p.category || '-'}</td>
-                <td>{p.categoryName ? <span className={styles.chipBlue}>{p.categoryName}</span> : <span className={styles.muted}>None</span>}</td>
+                <td>{p.categoryName
+                  ? <span className={styles.chipBlue}>{p.categoryName}{p.featureName ? ` / ${p.featureName}` : ''}</span>
+                  : <span className={styles.muted}>None</span>}</td>
               </tr>
             )) : (
               <tr>

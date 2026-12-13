@@ -1,15 +1,16 @@
 import { useEffect, useState } from 'react';
 import { Package, Pencil, Plus, Search, Tags, Trash2, ListChecks } from 'lucide-react';
 import styles from './Category.module.css';
-import { fetchCategories, deleteCategory } from '../../api/categoryApi';
+import { fetchCategories, deleteCategory, deleteFeature } from '../../api/categoryApi';
 import { notify, confirmAction } from '../utils/feedback';
 import CategoryFormModal from './CategoryFormModal';
+import FeatureFormModal from './FeatureFormModal';
 import { EMPTY_CATEGORY } from './categoryConstants';
 import CategoryProductAssign from './CategoryProductAssign';
 
 /**
- * Product categories: user defined, every product belongs to exactly one.
- * The rules decide what supervisors can do with the stock of the category's products.
+ * Product categories: user defined, every product belongs to exactly one category and one feature in it.
+ * A category holds several features; each feature's rules decide what supervisors can do with its products' stock.
  * New / edit category and assigning products open as pop ups.
  */
 const CategoryManagement = () => {
@@ -18,6 +19,7 @@ const CategoryManagement = () => {
   const [search, setSearch] = useState('');
   const [editing, setEditing] = useState(null); // category being added / edited (pop up)
   const [assign, setAssign] = useState(null);   // { filter, target } when the assign pop up is open
+  const [editingFeature, setEditingFeature] = useState(null); // { category, feature|null } when the feature pop up is open
 
   const load = () =>
     fetchCategories()
@@ -45,29 +47,81 @@ const CategoryManagement = () => {
   const visible = categories.filter(c =>
     !key || c.categoryName?.toLowerCase().includes(key) || c.description?.toLowerCase().includes(key)
   );
-  const totalProducts = categories.reduce((sum, c) => sum + (c.productCount || 0), 0);
-  const reusableCount = categories.filter(c => c.regenerable).length;
+  const removeFeature = async (category, feature) => {
+    const confirmed = await confirmAction(`Delete feature ${feature.featureName} from ${category.categoryName}?`,
+      { title: 'Delete feature', confirmText: 'Delete', danger: true });
+    if (!confirmed) return;
+    try {
+      const response = await deleteFeature(feature.featureId);
+      notify.success(response.data.message || 'Feature deleted');
+      await load();
+    } catch (error) {
+      notify.error(error.message);
+    }
+  };
 
-  const rules = (c) => (
+  const totalProducts = categories.reduce((sum, c) => sum + (c.productCount || 0), 0);
+  const allFeatures = categories.flatMap(c => c.features || []);
+  const reusableCount = allFeatures.filter(f => f.regenerable).length;
+
+  const rules = (f) => (
     <div className={styles.chips}>
-      <span className={c.regenerable ? styles.chipGreen : styles.chipAmber}>
-        {c.regenerable ? 'Reusable' : 'Single time use'}
+      <span className={f.regenerable ? styles.chipGreen : styles.chipAmber}>
+        {f.regenerable ? 'Reusable' : 'Single time use'}
       </span>
-      <span className={c.usable ? styles.chipBlue : styles.chipGray}>
-        {c.usable ? 'Usable' : 'Not usable'}
+      <span className={f.usable ? styles.chipBlue : styles.chipGray}>
+        {f.usable ? 'Usable' : 'Not usable'}
       </span>
-      <span className={c.damageReturnToStore ? styles.chipBlue : styles.chipGray}>
-        {c.damageReturnToStore ? 'Damage return' : 'No damage return'}
+      <span className={f.damageReturnToStore ? styles.chipBlue : styles.chipGray}>
+        {f.damageReturnToStore ? 'Damage return' : 'No damage return'}
       </span>
     </div>
   );
+
+  const features = (c) => {
+    const list = c.features || [];
+    return (
+      <div className={styles.featureRows}>
+        {list.map(f => (
+          <div key={f.featureId} className={styles.featureRow}>
+            <span className={styles.featureName} title={f.description || undefined}>{f.featureName}</span>
+            {rules(f)}
+            <span className={styles.featureCount}>
+              {f.productCount ?? 0} product{f.productCount === 1 ? '' : 's'}
+            </span>
+            <span className={styles.featureActions}>
+              <button className={styles.smallBtn} onClick={() => setEditingFeature({ category: c, feature: f })}
+                title={`Edit ${f.featureName}`} aria-label={`Edit feature ${f.featureName}`}>
+                <Pencil size={13} />
+              </button>
+              <button
+                className={styles.smallDangerBtn}
+                onClick={() => removeFeature(c, f)}
+                disabled={f.productCount > 0 || list.length === 1}
+                title={f.productCount > 0 ? 'Move its products to another feature first'
+                  : list.length === 1 ? 'A category needs at least one feature' : `Delete ${f.featureName}`}
+                aria-label={`Delete feature ${f.featureName}`}
+              >
+                <Trash2 size={13} />
+              </button>
+            </span>
+          </div>
+        ))}
+        <div>
+          <button className={styles.smallBtn} onClick={() => setEditingFeature({ category: c, feature: null })}>
+            <Plus size={13} /> Add feature
+          </button>
+        </div>
+      </div>
+    );
+  };
 
   return (
     <div className={styles.page}>
       <div className={styles.header}>
         <div>
           <h1 className={styles.title}>Product Categories</h1>
-          <p className={styles.subtitle}>Every product belongs to one category. Its rules decide what supervisors can do with the stock.</p>
+          <p className={styles.subtitle}>Every product belongs to one feature of a category. The feature's rules decide what supervisors can do with the stock.</p>
         </div>
         <div className={styles.headerActions}>
           <button className={styles.btnGhost} onClick={() => setAssign({ filter: '', target: '' })}>
@@ -90,8 +144,12 @@ const CategoryManagement = () => {
             <div className={styles.statValue}>{totalProducts}</div>
           </div>
           <div className={styles.stat}>
-            <div className={styles.statLabel}>Reusable / Single use</div>
-            <div className={styles.statValue}>{reusableCount} / {categories.length - reusableCount}</div>
+            <div className={styles.statLabel}>Features</div>
+            <div className={styles.statValue}>{allFeatures.length}</div>
+          </div>
+          <div className={styles.stat}>
+            <div className={styles.statLabel}>Reusable / Single use features</div>
+            <div className={styles.statValue}>{reusableCount} / {allFeatures.length - reusableCount}</div>
           </div>
         </div>
 
@@ -108,7 +166,7 @@ const CategoryManagement = () => {
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th>Rules</th>
+                  <th>Features &amp; Rules</th>
                   <th className={styles.center}>Products</th>
                   <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
@@ -120,7 +178,7 @@ const CategoryManagement = () => {
                       <div className={styles.categoryName}>{c.categoryName}</div>
                       {c.description && <div className={styles.muted}>{c.description}</div>}
                     </td>
-                    <td>{rules(c)}</td>
+                    <td style={{ minWidth: 420 }}>{features(c)}</td>
                     <td className={styles.center}>
                       <button
                         className={styles.countLink}
@@ -179,6 +237,18 @@ const CategoryManagement = () => {
           onClose={() => setEditing(null)}
           onSaved={async () => {
             setEditing(null);
+            await load();
+          }}
+        />
+      )}
+
+      {editingFeature && (
+        <FeatureFormModal
+          category={editingFeature.category}
+          feature={editingFeature.feature}
+          onClose={() => setEditingFeature(null)}
+          onSaved={async () => {
+            setEditingFeature(null);
             await load();
           }}
         />

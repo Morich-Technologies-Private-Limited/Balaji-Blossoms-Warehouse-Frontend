@@ -72,7 +72,7 @@ const sourceState = (item, mode, source) => {
       if (toStock && !item.regenerable) return 'Single time use';
       return null;
     case 'DAMAGED':
-      if (!item.damageReturnToStore) return 'Category does not allow damage return';
+      if (!item.damageReturnToStore) return 'Feature does not allow damage return';
       return freeDamaged(item) > 0 ? null : 'No damaged quantity to request';
     case 'PARTIAL':
       if (!(qty(item.stockQuantity) > 0 && qty(item.usedQuantity) > 0)) return 'Needs both stock and used';
@@ -204,7 +204,7 @@ const SupervisorPortal = ({ view = 'stock' }) => {
                           {item.productName}
                           <br />
                           <span className={styles.categoryTag}>
-                            {item.categoryName || 'No category'} • {item.regenerable ? 'Reusable' : 'Single use'}
+                            {item.categoryName || 'No category'}{item.featureName ? ` / ${item.featureName}` : ''} • {item.regenerable ? 'Reusable' : 'Single use'}
                           </span>
                         </td>
                         <td>{item.packingSize} {UNIT_LABEL[item.packingUnit]}</td>

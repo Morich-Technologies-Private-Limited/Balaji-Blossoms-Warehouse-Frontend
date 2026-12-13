@@ -113,6 +113,9 @@ export const CATEGORY_DELETE_URL = `${API_BASE_URL}/product/category/delete`;
 export const CATEGORY_ASSIGN_URL = `${API_BASE_URL}/product/category/assign`;
 export const CATEGORY_ASSIGN_BULK_URL = `${API_BASE_URL}/product/category/assign-bulk`;
 export const CATEGORY_PRODUCTS_URL = `${API_BASE_URL}/product/category/products`;
+export const CATEGORY_FEATURE_ADD_URL = `${API_BASE_URL}/product/category/feature/add`;
+export const CATEGORY_FEATURE_UPDATE_URL = `${API_BASE_URL}/product/category/feature/update`;
+export const CATEGORY_FEATURE_DELETE_URL = `${API_BASE_URL}/product/category/feature/delete`;
 
 // product master change requests (admin approval)
 export const PRODUCT_REQUEST_SUBMIT_URL = `${API_BASE_URL}/product/change-request/submit`;

@@ -5,6 +5,8 @@ import { submitProductChange } from '../../api/productChangeRequestApi';
 import { CATEGORY_OPTIONS, CATEGORY_UNITS, UNIT_LABEL, hasSinglePacking } from '../utils/units';
 import { notify } from '../utils/feedback';
 import { submittedMessage } from './productRequestFormat';
+import FeatureOptions from '../category/FeatureOptions';
+import { findFeature } from '../category/categoryConstants';
 
 const TITLES = {
   editProduct: 'Edit Product',
@@ -17,12 +19,12 @@ const TITLES = {
  * Pop up to request a change to a product / packing. Store users' requests wait for admin approval,
  * admin's are applied at once (the button text says which).
  * mode: editProduct | deleteProduct | editPacking | deletePacking
- * product: { productId, productName, category (unit type), categoryId }, packing: { packingId, packingSize, packingUnit }
+ * product: { productId, productName, category (unit type), categoryId, featureId }, packing: { packingId, packingSize, packingUnit }
  */
 const ProductChangeModal = ({ mode, product, packing, categories = [], isAdmin, onClose, onDone }) => {
   const [name, setName] = useState(product?.productName || '');
   const [unitType, setUnitType] = useState(product?.category || '');
-  const [categoryId, setCategoryId] = useState(product?.categoryId ? String(product.categoryId) : '');
+  const [featureId, setFeatureId] = useState(product?.featureId ? String(product.featureId) : '');
   const [packingSize, setPackingSize] = useState(packing ? String(packing.packingSize) : '');
   const [packingUnit, setPackingUnit] = useState(packing?.packingUnit || '');
   const [reason, setReason] = useState('');
@@ -37,7 +39,13 @@ const ProductChangeModal = ({ mode, product, packing, categories = [], isAdmin, 
         const changes = {};
         if (name.trim() && name.trim() !== product.productName) changes.productName = name.trim();
         if (unitType && unitType !== product.category) changes.unitType = unitType;
-        if (categoryId && Number(categoryId) !== product.categoryId) changes.categoryId = Number(categoryId);
+        if (featureId && Number(featureId) !== product.featureId) {
+          const { category, feature } = findFeature(categories, featureId);
+          if (feature) {
+            changes.categoryId = category.categoryId;
+            changes.featureId = feature.featureId;
+          }
+        }
         if (!Object.keys(changes).length) return { error: 'Change at least one field' };
         return { requestType: 'UPDATE_PRODUCT', productId: product.productId, ...changes };
       }
@@ -112,12 +120,10 @@ const ProductChangeModal = ({ mode, product, packing, categories = [], isAdmin, 
               <input id="pc-name" className={styles.input} value={name} maxLength={100} onChange={(e) => setName(e.target.value)} autoFocus />
             </div>
             <div className={styles.field}>
-              <label className={styles.label} htmlFor="pc-category">Category</label>
-              <select id="pc-category" className={styles.input} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                <option value="">Select category</option>
-                {categories.map(c => (
-                  <option key={c.categoryId} value={c.categoryId}>{c.categoryName} ({c.regenerable ? 'Reusable' : 'Single use'})</option>
-                ))}
+              <label className={styles.label} htmlFor="pc-category">Category / Feature</label>
+              <select id="pc-category" className={styles.input} value={featureId} onChange={(e) => setFeatureId(e.target.value)}>
+                <option value="">Select category / feature</option>
+                <FeatureOptions categories={categories} />
               </select>
             </div>
             <div className={styles.field}>

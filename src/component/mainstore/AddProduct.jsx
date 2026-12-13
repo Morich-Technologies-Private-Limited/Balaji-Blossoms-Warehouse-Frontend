@@ -5,6 +5,8 @@ import { findProducts } from '../../api/findProducts';
 import { findProductPackingWithoutInventory } from '../../api/findProductPackingWithoutInventory';
 import { CATEGORY_OPTIONS, CATEGORY_UNITS, UNIT_LABEL, isCountUnit, hasSinglePacking } from '../utils/units';
 import { fetchCategories } from '../../api/categoryApi';
+import FeatureOptions from '../category/FeatureOptions';
+import { findFeature } from '../category/categoryConstants';
 import { submitProductChange } from '../../api/productChangeRequestApi';
 import { getSessionData } from '../utils/getSessionData';
 import ProductChangeModal from '../productRequest/ProductChangeModal';
@@ -21,11 +23,12 @@ const AddProduct = () => {
   const [requestsReloadKey, setRequestsReloadKey] = useState(0);
   const requestSent = () => setRequestsReloadKey(k => k + 1);
 
-  // user defined categories (every product has exactly one); `category` below is the unit type
+  // user defined categories (every product has exactly one, and one feature in it); `category` below is the unit type
+  // the selects hold a feature id; findFeature gives its category back
   const [categories, setCategories] = useState([]);
-  const [categoryId, setCategoryId] = useState('');
-  const [categoryIdError, setCategoryIdError] = useState('');
-  const [changeCategoryId, setChangeCategoryId] = useState('');
+  const [featureId, setFeatureId] = useState('');
+  const [featureIdError, setFeatureIdError] = useState('');
+  const [changeFeatureId, setChangeFeatureId] = useState('');
 
   useEffect(() => {
     fetchCategories()
@@ -33,20 +36,25 @@ const AddProduct = () => {
       .catch(error => console.error('Failed to load categories', error));
   }, []);
 
-  const categoryName = (id) => categories.find(c => c.categoryId === Number(id))?.categoryName;
-
   const handleChangeCategory = async () => {
-    if (!selectedProduct || !changeCategoryId || Number(changeCategoryId) === selectedProduct.categoryId) return;
+    if (!selectedProduct || !changeFeatureId || Number(changeFeatureId) === selectedProduct.featureId) return;
+    const { category: target, feature } = findFeature(categories, changeFeatureId);
+    if (!feature) return;
     try {
       const response = await submitProductChange({
         requestType: 'UPDATE_PRODUCT',
         productId: selectedProduct.productId,
-        categoryId: Number(changeCategoryId),
+        categoryId: target.categoryId,
+        featureId: feature.featureId,
       });
       if (response.data.payload?.status === 'APPROVED') {
-        setSelectedProduct({ ...selectedProduct, categoryId: Number(changeCategoryId), categoryName: categoryName(changeCategoryId) });
+        setSelectedProduct({
+          ...selectedProduct,
+          categoryId: target.categoryId, categoryName: target.categoryName,
+          featureId: feature.featureId, featureName: feature.featureName,
+        });
       } else {
-        setChangeCategoryId(selectedProduct.categoryId ? String(selectedProduct.categoryId) : '');
+        setChangeFeatureId(selectedProduct.featureId ? String(selectedProduct.featureId) : '');
       }
       setSubmitStatus({ type: 'success', message: submittedMessage(response) });
       requestSent();
@@ -174,8 +182,8 @@ const AddProduct = () => {
       hasError = true;
     }
 
-    if (!categoryId) {
-      setCategoryIdError('Category is required');
+    if (!featureId) {
+      setFeatureIdError('Category feature is required');
       hasError = true;
     }
 
@@ -184,11 +192,12 @@ const AddProduct = () => {
     const isAvailable = await checkProductAvailability(productName);
     if (!isAvailable) return;
 
+    const { category: chosenCategory, feature: chosenFeature } = findFeature(categories, featureId);
     const productData = {
       productName: productName.trim(),
       category: category,
-      categoryId: Number(categoryId),
-      categoryName: categoryName(categoryId)
+      categoryId: chosenCategory?.categoryId,
+      featureId: chosenFeature?.featureId,
     };
 
     try {
@@ -197,6 +206,7 @@ const AddProduct = () => {
         productName: productData.productName,
         unitType: productData.category,
         categoryId: productData.categoryId,
+        featureId: productData.featureId,
       });
       const applied = response.data.payload?.status === 'APPROVED';
       if (response.data.status === 'SUCCESS') {
@@ -213,10 +223,10 @@ const AddProduct = () => {
         setShowCreateProductModal(false);
         setProductName('');
         setCategory('');
-        setCategoryId('');
+        setFeatureId('');
         setProductNameError('');
         setCategoryError('');
-        setCategoryIdError('');
+        setFeatureIdError('');
         setTimeout(() => setSubmitStatus(null), 5000);
 
         // admin: open the new product right away (shows its packing / lets you add packings)
@@ -282,7 +292,7 @@ const AddProduct = () => {
 
   const handleSelectProduct = async (product) => {
     setSelectedProduct(product);
-    setChangeCategoryId(product.categoryId ? String(product.categoryId) : '');
+    setChangeFeatureId(product.featureId ? String(product.featureId) : '');
     setSearchResults([]);
     setSearchKey(product.productName);
     setShowDropdown(false);
@@ -342,9 +352,11 @@ const AddProduct = () => {
         category: request.newUnitType || prev.category,
         categoryId: request.newCategoryId ?? prev.categoryId,
         categoryName: request.newCategoryName || prev.categoryName,
+        featureId: request.newFeatureId ?? prev.featureId,
+        featureName: request.newFeatureName || prev.featureName,
       }));
       if (request.newProductName) setSearchKey(request.newProductName);
-      if (request.newCategoryId) setChangeCategoryId(String(request.newCategoryId));
+      if (request.newFeatureId) setChangeFeatureId(String(request.newFeatureId));
     }
     await fetchProductPackings(selectedProduct.productId);
   };
@@ -601,7 +613,7 @@ const AddProduct = () => {
                       >
                         <div className={styles.productName}>{product.productName}</div>
                        <div className={styles.productCategory}>
-                         {product.categoryName || 'No category'} • {product.category}
+                         {product.categoryName ? `${product.categoryName}${product.featureName ? ` / ${product.featureName}` : ''}` : 'No category'} • {product.category}
                        </div>
 
                       </div>
@@ -625,13 +637,13 @@ const AddProduct = () => {
                   <select
                     className={styles.formSelect}
                     style={{ display: 'inline-block', width: 'auto', padding: '2px 8px', margin: '0 6px' }}
-                    value={changeCategoryId}
-                    onChange={(e) => setChangeCategoryId(e.target.value)}
+                    value={changeFeatureId}
+                    onChange={(e) => setChangeFeatureId(e.target.value)}
                   >
-                    <option value="">Select category</option>
-                    {categories.map(c => <option key={c.categoryId} value={c.categoryId}>{c.categoryName}</option>)}
+                    <option value="">Select category / feature</option>
+                    <FeatureOptions categories={categories} />
                   </select>
-                  {changeCategoryId && Number(changeCategoryId) !== selectedProduct.categoryId && (
+                  {changeFeatureId && Number(changeFeatureId) !== selectedProduct.featureId && (
                     <button type="button" className={styles.btnCreateProduct} style={{ padding: '2px 10px' }} onClick={handleChangeCategory}>
                       {isAdmin ? 'Change' : 'Request change'}
                     </button>
@@ -837,24 +849,20 @@ const AddProduct = () => {
                 )}
               </div>
               <div className={styles.formGroup}>
-                <label className={styles.formLabel}>Category *</label>
+                <label className={styles.formLabel}>Category / Feature *</label>
                 <select
-                  className={`${styles.formSelect} ${categoryIdError ? styles.isInvalid : ''}`}
-                  value={categoryId}
+                  className={`${styles.formSelect} ${featureIdError ? styles.isInvalid : ''}`}
+                  value={featureId}
                   onChange={(e) => {
-                    setCategoryId(e.target.value);
-                    setCategoryIdError('');
+                    setFeatureId(e.target.value);
+                    setFeatureIdError('');
                   }}
                 >
-                  <option value="">{categories.length ? 'Select category' : 'No categories - add them under Categories'}</option>
-                  {categories.map(c => (
-                    <option key={c.categoryId} value={c.categoryId}>
-                      {c.categoryName} ({c.regenerable ? 'Reusable' : 'Single time use'})
-                    </option>
-                  ))}
+                  <option value="">{categories.length ? 'Select category / feature' : 'No categories - add them under Categories'}</option>
+                  <FeatureOptions categories={categories} />
                 </select>
-                {categoryIdError && (
-                  <div className={styles.invalidFeedback}>{categoryIdError}</div>
+                {featureIdError && (
+                  <div className={styles.invalidFeedback}>{featureIdError}</div>
                 )}
               </div>
               <div className={styles.formGroup}>
@@ -885,10 +893,10 @@ const AddProduct = () => {
                   setShowCreateProductModal(false);
                   setProductName('');
                   setCategory('');
-                  setCategoryId('');
+                  setFeatureId('');
                   setProductNameError('');
                   setCategoryError('');
-                  setCategoryIdError('');
+                  setFeatureIdError('');
                 }}
               >
                 Cancel

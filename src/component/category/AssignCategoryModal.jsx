@@ -3,15 +3,17 @@ import { X } from 'lucide-react';
 import styles from '../supervisor/SupervisorActivity.module.css';
 import { fetchCategories, assignCategoryToProducts } from '../../api/categoryApi';
 import { notify } from '../utils/feedback';
+import FeatureOptions from './FeatureOptions';
+import { findFeature } from './categoryConstants';
 
 /**
- * Pop up: choose a category and move the given products to it.
- * products: [{ productId, productName, categoryName? }]. onDone(category) after a successful move.
+ * Pop up: choose a category feature and move the given products to it.
+ * products: [{ productId, productName, categoryName?, featureName? }]. onDone(category, feature) after a successful move.
  */
 const AssignCategoryModal = ({ products, onClose, onDone }) => {
   const [categories, setCategories] = useState([]);
   const [loading, setLoading] = useState(true);
-  const [categoryId, setCategoryId] = useState('');
+  const [featureId, setFeatureId] = useState('');
   const [saving, setSaving] = useState(false);
 
   useEffect(() => {
@@ -29,18 +31,18 @@ const AssignCategoryModal = ({ products, onClose, onDone }) => {
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose, saving]);
 
-  const category = categories.find(c => String(c.categoryId) === categoryId);
+  const { category, feature } = findFeature(categories, featureId);
 
   const apply = async () => {
     if (!category) {
-      notify.warning('Choose a category');
+      notify.warning('Choose a category feature');
       return;
     }
     try {
       setSaving(true);
-      const response = await assignCategoryToProducts(category.categoryId, products.map(p => p.productId));
+      const response = await assignCategoryToProducts(category.categoryId, feature.featureId, products.map(p => p.productId));
       notify.success(response.data.message || 'Category assigned');
-      onDone?.(category);
+      onDone?.(category, feature);
     } catch (error) {
       notify.error(error.message);
     } finally {
@@ -76,31 +78,27 @@ const AssignCategoryModal = ({ products, onClose, onDone }) => {
         </div>
 
         <div style={{ padding: '16px 20px', overflowY: 'auto' }}>
-          <label htmlFor="assign-category-select" style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Category</label>
+          <label htmlFor="assign-category-select" style={{ fontWeight: 600, display: 'block', marginBottom: 6 }}>Category / Feature</label>
           <select
             id="assign-category-select"
             className={styles.input}
             style={{ width: '100%' }}
-            value={categoryId}
-            onChange={(e) => setCategoryId(e.target.value)}
+            value={featureId}
+            onChange={(e) => setFeatureId(e.target.value)}
             disabled={loading || saving}
             autoFocus
           >
-            <option value="">{loading ? 'Loading categories...' : 'Choose a category'}</option>
-            {categories.map(c => (
-              <option key={c.categoryId} value={String(c.categoryId)}>
-                {c.categoryName} ({c.regenerable ? 'Reusable' : 'Single use'})
-              </option>
-            ))}
+            <option value="">{loading ? 'Loading categories...' : 'Choose a category feature'}</option>
+            <FeatureOptions categories={categories} />
           </select>
-          {category?.description && <small className={styles.muted}>{category.description}</small>}
+          {(feature?.description || category?.description) && <small className={styles.muted}>{feature?.description || category.description}</small>}
 
           <div style={{ fontWeight: 600, margin: '16px 0 6px' }}>Selected products</div>
           <div style={{ border: '1px solid #e5e7eb', borderRadius: 8, maxHeight: 220, overflowY: 'auto' }}>
             {products.map(p => (
               <div key={p.productId} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, padding: '6px 10px', borderBottom: '1px solid #f1f5f9' }}>
                 <span>#{p.productId} {p.productName}</span>
-                <span className={styles.muted}>{p.categoryName || 'No category'}</span>
+                <span className={styles.muted}>{p.categoryName ? `${p.categoryName}${p.featureName ? ` / ${p.featureName}` : ''}` : 'No category'}</span>
               </div>
             ))}
           </div>

@@ -20,6 +20,7 @@ const matches = (key, row) =>
   String(row.productId).includes(key) ||
   row.productName?.toLowerCase().includes(key) ||
   row.categoryName?.toLowerCase().includes(key) ||
+  row.featureName?.toLowerCase().includes(key) ||
   row.supervisorName?.toLowerCase().includes(key) ||
   row.storeName?.toLowerCase().includes(key);
 
@@ -197,7 +198,7 @@ const SupervisorStockReport = () => {
                     <tr key={row.packingId}>
                       <td>{row.productId}</td>
                       <td>{row.productName}</td>
-                      <td>{row.categoryName || '-'}{row.regenerable ? ' (Reusable)' : ''}</td>
+                      <td>{row.categoryName || '-'}{row.featureName ? ` / ${row.featureName}` : ''}{row.regenerable ? ' (Reusable)' : ''}</td>
                       <td>{row.packingSize} {UNIT_LABEL[row.packingUnit]}</td>
                       <td>{row.supervisorCount}</td>
                       <QtyCell value={row.stockQuantity} unit={row.packingUnit} tone={styles.positive} />
@@ -231,7 +232,7 @@ const SupervisorStockReport = () => {
                       <td>{row.supervisorName}</td>
                       <td>{row.productId}</td>
                       <td>{row.productName}</td>
-                      <td>{row.categoryName || '-'}{row.regenerable ? ' (Reusable)' : ''}</td>
+                      <td>{row.categoryName || '-'}{row.featureName ? ` / ${row.featureName}` : ''}{row.regenerable ? ' (Reusable)' : ''}</td>
                       <td>{row.packingSize} {UNIT_LABEL[row.packingUnit]}</td>
                       <QtyCell value={row.stockQuantity} unit={row.packingUnit} tone={styles.positive} />
                       <QtyCell value={row.usedQuantity} unit={row.packingUnit} tone={styles.negative} />

@@ -23,20 +23,26 @@ export const requestTarget = (r) => {
   return `${id}${name}`;
 };
 
+// "Category / Feature", or just the category for requests made before features
+const withFeature = (categoryName, featureName) =>
+  categoryName && featureName ? `${categoryName} / ${featureName}` : categoryName;
+
 export const requestChange = (r) => {
   switch (r.requestType) {
     case 'ADD_PRODUCT':
       return [
         `${r.newProductName}`,
         `Unit type ${r.newUnitType}`,
-        `Category ${r.newCategoryName}`,
+        `Category ${withFeature(r.newCategoryName, r.newFeatureName)}`,
         r.newPackingUnit ? `Packing ${packing(r.newPackingSize, r.newPackingUnit)}` : null,
       ].filter(Boolean).join(' · ');
     case 'UPDATE_PRODUCT':
       return [
         r.newProductName ? `Name: ${r.currentProductName} → ${r.newProductName}` : null,
         r.newUnitType ? `Unit type: ${r.currentUnitType} → ${r.newUnitType}` : null,
-        r.newCategoryName ? `Category: ${r.currentCategoryName || 'None'} → ${r.newCategoryName}` : null,
+        r.newCategoryName
+          ? `Category: ${withFeature(r.currentCategoryName, r.currentFeatureName) || 'None'} → ${withFeature(r.newCategoryName, r.newFeatureName)}`
+          : null,
       ].filter(Boolean).join(' · ');
     case 'ADD_PACKING':
       return `New packing ${packing(r.newPackingSize, r.newPackingUnit)}`;

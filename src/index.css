@@ -1,14 +1,42 @@
+/* The app is light mode only: white background, black text, light form controls,
+   whatever theme the computer / phone is set to. */
 :root {
   font-family: system-ui, Avenir, Helvetica, Arial, sans-serif;
   line-height: 1.5;
   font-weight: 400;
 
-  color-scheme: light dark;
-  color: rgba(255, 255, 255, 0.87);
-  background-color: #242424;
+  color-scheme: light only;
+  color: #000;
+  background-color: #fff;
 
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
+}
+
+/* Bootstrap's text colours (loaded after this file, hence html:root to win): black instead of dark grey */
+html:root {
+  --bs-body-color: #000;
+  --bs-body-color-rgb: 0, 0, 0;
+  --bs-body-bg: #fff;
+  --bs-body-bg-rgb: 255, 255, 255;
+  --bs-emphasis-color: #000;
+  --bs-emphasis-color-rgb: 0, 0, 0;
+  --bs-heading-color: inherit;
+}
+
+body {
+  color: #000;
+  background-color: #fff;
+}
+
+/* native inputs / dropdowns: black text on white unless a component styles them */
+input,
+select,
+textarea,
+option,
+optgroup {
+  color: #000;
+  background-color: #fff;
 }

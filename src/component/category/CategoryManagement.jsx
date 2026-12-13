@@ -64,17 +64,13 @@ const CategoryManagement = () => {
   const allFeatures = categories.flatMap(c => c.features || []);
   const reusableCount = allFeatures.filter(f => f.regenerable).length;
 
+  // only the rules that are switched on
   const rules = (f) => (
     <div className={styles.chips}>
-      <span className={f.regenerable ? styles.chipGreen : styles.chipAmber}>
-        {f.regenerable ? 'Reusable' : 'Single time use'}
-      </span>
-      <span className={f.usable ? styles.chipBlue : styles.chipGray}>
-        {f.usable ? 'Usable' : 'Not usable'}
-      </span>
-      <span className={f.damageReturnToStore ? styles.chipBlue : styles.chipGray}>
-        {f.damageReturnToStore ? 'Damage return' : 'No damage return'}
-      </span>
+      {f.regenerable && <span className={styles.chipGreen}>Reusable</span>}
+      {f.usable && <span className={styles.chipBlue}>Usable</span>}
+      {f.damageReturnToStore && <span className={styles.chipBlue}>Damage return</span>}
+      {!f.regenerable && !f.usable && !f.damageReturnToStore && <span className={styles.chipGray}>No rules on</span>}
     </div>
   );
 

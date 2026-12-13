@@ -76,6 +76,7 @@ export const SELF_SUPERVISOR_INVENTORY_URL = `${API_BASE_URL}/supervisor/invento
 export const SELF_SUPERVISOR_USAGE_URL = `${API_BASE_URL}/supervisor/usage`;
 export const SELF_SUPERVISOR_TRANSFER_HISTORY_URL = `${API_BASE_URL}/supervisor/transfer-history`;
 export const SELF_SUPERVISOR_RETURN_URL = `${API_BASE_URL}/supervisor/return-to-store`;
+export const SELF_SUPERVISOR_RETURN_REQUESTS_URL = `${API_BASE_URL}/supervisor/return-requests`;
 export const PRODUCT_EXPIRY_PACKING_AVAILABILITY_URL = `${API_BASE_URL}/product/expiry/packing-availability`;
 
 // Logged-in supervisor: stock columns (stock / used / damaged), import, history
@@ -100,6 +101,9 @@ export const SUPERVISOR_REPORT_STOCK_WISE_URL = `${API_BASE_URL}/store/superviso
 export const SUPERVISOR_REPORT_SUPERVISOR_WISE_URL = `${API_BASE_URL}/store/supervisor/report/supervisor-wise`;
 export const SUPERVISOR_DAMAGE_RETURNS_URL = `${API_BASE_URL}/store/supervisor/damage-returns`;
 export const SUPERVISOR_DAMAGE_RETURN_ACTION_URL = `${API_BASE_URL}/store/supervisor/damage-returns/action`;
+// supervisor -> store return requests (stock moves only after the store accepts)
+export const SUPERVISOR_RETURN_REQUESTS_URL = `${API_BASE_URL}/store/supervisor/return-requests`;
+export const SUPERVISOR_RETURN_REQUEST_ACTION_URL = `${API_BASE_URL}/store/supervisor/return-requests/action`;
 
 // User defined product categories
 export const CATEGORY_LIST_URL = `${API_BASE_URL}/product/category/list`;
@@ -107,6 +111,15 @@ export const CATEGORY_ADD_URL = `${API_BASE_URL}/product/category/add`;
 export const CATEGORY_UPDATE_URL = `${API_BASE_URL}/product/category/update`;
 export const CATEGORY_DELETE_URL = `${API_BASE_URL}/product/category/delete`;
 export const CATEGORY_ASSIGN_URL = `${API_BASE_URL}/product/category/assign`;
+export const CATEGORY_ASSIGN_BULK_URL = `${API_BASE_URL}/product/category/assign-bulk`;
+export const CATEGORY_PRODUCTS_URL = `${API_BASE_URL}/product/category/products`;
+
+// product master change requests (admin approval)
+export const PRODUCT_REQUEST_SUBMIT_URL = `${API_BASE_URL}/product/change-request/submit`;
+export const PRODUCT_REQUEST_MINE_URL = `${API_BASE_URL}/product/change-request/mine`;
+export const PRODUCT_REQUEST_LIST_URL = `${API_BASE_URL}/product/change-request/list`;
+export const PRODUCT_REQUEST_PENDING_COUNT_URL = `${API_BASE_URL}/product/change-request/pending-count`;
+export const PRODUCT_REQUEST_ACTION_URL = `${API_BASE_URL}/product/change-request/action`;
 
 // Main store -> sub store -> supervisor direct transfer
 export const SUPERVISOR_BY_STORE_URL = `${API_BASE_URL}/store/supervisor/by-store`;
@@ -122,3 +135,13 @@ export const INVENTORY_CORRECTION_LOGS_URL = `${API_BASE_URL}/store/inventory-co
 // Fast inventory view: product master first, quantities in background (existing /store/inventory unchanged)
 export const STORE_INVENTORY_PRODUCTS_URL = `${API_BASE_URL}/store/inventory/v2/products`;
 export const STORE_INVENTORY_ITEMS_URL = `${API_BASE_URL}/store/inventory/v2/items`;
+
+// Friendly (external, no login) stores: manual in / out entries, challan, balance. Separate from transfers / supervisor history
+export const FRIENDLY_STORE_LIST_URL = `${API_BASE_URL}/store/friendly-store/list`;
+export const FRIENDLY_STORE_ADD_URL = `${API_BASE_URL}/store/friendly-store/add`;
+export const FRIENDLY_STORE_UPDATE_URL = `${API_BASE_URL}/store/friendly-store/update`;
+export const FRIENDLY_STORE_LEDGER_URL = `${API_BASE_URL}/store/friendly-store/ledger`;
+export const FRIENDLY_STORE_ENTRY_ADD_URL = `${API_BASE_URL}/store/friendly-store/entry/add`;
+export const FRIENDLY_STORE_ENTRY_CANCEL_URL = `${API_BASE_URL}/store/friendly-store/entry/cancel`;
+export const FRIENDLY_STORE_CHALLAN_URL = `${API_BASE_URL}/store/friendly-store/entry/challan`;
+export const FRIENDLY_STORE_PRODUCTS_URL = `${API_BASE_URL}/store/friendly-store/products`;

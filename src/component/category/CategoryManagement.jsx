@@ -1,70 +1,33 @@
 import { useEffect, useState } from 'react';
-import { Package, Pencil, Trash2, X } from 'lucide-react';
-import styles from '../supervisor/SupervisorActivity.module.css';
-import { fetchCategories, addCategory, updateCategory, deleteCategory } from '../../api/categoryApi';
+import { Package, Pencil, Plus, Search, Tags, Trash2, ListChecks } from 'lucide-react';
+import styles from './Category.module.css';
+import { fetchCategories, deleteCategory } from '../../api/categoryApi';
 import { notify, confirmAction } from '../utils/feedback';
-
-const EMPTY_FORM = { categoryId: null, categoryName: '', description: '', regenerable: false, usable: true, damageReturnToStore: false };
-
-const FLAGS = [
-  {
-    key: 'regenerable',
-    label: 'Reusable (regenerable)',
-    help: 'Used quantity can be regenerated back into stock. Off = single time use: once used it can never go back to stock.',
-  },
-  {
-    key: 'usable',
-    label: 'Usable',
-    help: 'Stock can be marked as used. Off = it can only stay in stock or be marked damaged.',
-  },
-  {
-    key: 'damageReturnToStore',
-    label: 'Damaged items return to store',
-    help: 'Supervisor can request the store to take back damaged items; on manager approval they are removed from the supervisor (store stock unchanged, audit record kept).',
-  },
-];
+import CategoryFormModal from './CategoryFormModal';
+import { EMPTY_CATEGORY } from './categoryConstants';
+import CategoryProductAssign from './CategoryProductAssign';
 
 /**
  * Product categories: user defined, every product belongs to exactly one.
- * The flags decide what supervisors can do with the stock of the category's products.
+ * The rules decide what supervisors can do with the stock of the category's products.
+ * New / edit category and assigning products open as pop ups.
  */
 const CategoryManagement = () => {
   const [categories, setCategories] = useState([]);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [search, setSearch] = useState('');
+  const [editing, setEditing] = useState(null); // category being added / edited (pop up)
+  const [assign, setAssign] = useState(null);   // { filter, target } when the assign pop up is open
 
-  const load = async () => {
-    try {
-      const response = await fetchCategories();
-      setCategories(response.data.payload || []);
-    } catch (error) {
-      notify.error(error.message);
-    }
-  };
+  const load = () =>
+    fetchCategories()
+      .then(response => setCategories(response.data.payload || []))
+      .catch(error => notify.error(error.message))
+      .finally(() => setLoading(false));
 
   useEffect(() => {
     load();
   }, []);
-
-  const isEdit = form.categoryId !== null;
-
-  const save = async () => {
-    if (!form.categoryName.trim()) {
-      notify.warning('Enter a category name');
-      return;
-    }
-    try {
-      setSaving(true);
-      const response = isEdit ? await updateCategory(form) : await addCategory(form);
-      notify.success(response.data.message || 'Category saved');
-      setForm(EMPTY_FORM);
-      await load();
-    } catch (error) {
-      notify.error(error.message);
-    } finally {
-      setSaving(false);
-    }
-  };
 
   const remove = async (category) => {
     const confirmed = await confirmAction(`Delete category ${category.categoryName}?`, { title: 'Delete category', confirmText: 'Delete', danger: true });
@@ -72,103 +35,120 @@ const CategoryManagement = () => {
     try {
       const response = await deleteCategory(category.categoryId);
       notify.success(response.data.message || 'Category deleted');
-      if (form.categoryId === category.categoryId) setForm(EMPTY_FORM);
       await load();
     } catch (error) {
       notify.error(error.message);
     }
   };
 
-  const yesNo = (value) => (
-    <span className={`${styles.badge} ${value ? styles.ok : styles.expired}`}>{value ? 'Yes' : 'No'}</span>
+  const key = search.trim().toLowerCase();
+  const visible = categories.filter(c =>
+    !key || c.categoryName?.toLowerCase().includes(key) || c.description?.toLowerCase().includes(key)
+  );
+  const totalProducts = categories.reduce((sum, c) => sum + (c.productCount || 0), 0);
+  const reusableCount = categories.filter(c => c.regenerable).length;
+
+  const rules = (c) => (
+    <div className={styles.chips}>
+      <span className={c.regenerable ? styles.chipGreen : styles.chipAmber}>
+        {c.regenerable ? 'Reusable' : 'Single time use'}
+      </span>
+      <span className={c.usable ? styles.chipBlue : styles.chipGray}>
+        {c.usable ? 'Usable' : 'Not usable'}
+      </span>
+      <span className={c.damageReturnToStore ? styles.chipBlue : styles.chipGray}>
+        {c.damageReturnToStore ? 'Damage return' : 'No damage return'}
+      </span>
+    </div>
   );
 
   return (
-    <div className={styles.container}>
+    <div className={styles.page}>
       <div className={styles.header}>
-        <div className={styles.headerRow}>
+        <div>
           <h1 className={styles.title}>Product Categories</h1>
-          <span className={styles.headerMeta}>Every product belongs to one category</span>
+          <p className={styles.subtitle}>Every product belongs to one category. Its rules decide what supervisors can do with the stock.</p>
+        </div>
+        <div className={styles.headerActions}>
+          <button className={styles.btnGhost} onClick={() => setAssign({ filter: '', target: '' })}>
+            <ListChecks size={18} /> Assign Products to Category
+          </button>
+          <button className={styles.btnLight} onClick={() => setEditing(EMPTY_CATEGORY)}>
+            <Plus size={18} /> New Category
+          </button>
         </div>
       </div>
 
-      <div className={styles.mainContent}>
-        <div className={styles.card}>
-          <h3 className={styles.cardTitle}>{isEdit ? `Edit ${form.categoryName || 'category'}` : 'Add Category'}</h3>
-          <div className={styles.formGrid}>
-            <input
-              className={styles.input}
-              placeholder="Category name *"
-              value={form.categoryName}
-              onChange={(e) => setForm({ ...form, categoryName: e.target.value })}
-            />
-            <input
-              className={styles.input}
-              placeholder="Description (optional)"
-              value={form.description || ''}
-              onChange={(e) => setForm({ ...form, description: e.target.value })}
-            />
+      <div className={styles.content}>
+        <div className={styles.stats}>
+          <div className={styles.stat}>
+            <div className={styles.statLabel}>Categories</div>
+            <div className={styles.statValue}>{categories.length}</div>
           </div>
-          <div style={{ display: 'grid', gap: 10, marginTop: 14 }}>
-            {FLAGS.map(flag => (
-              <label key={flag.key} style={{ display: 'flex', gap: 10, alignItems: 'flex-start', cursor: 'pointer' }}>
-                <input
-                  type="checkbox"
-                  style={{ marginTop: 4 }}
-                  checked={!!form[flag.key]}
-                  onChange={(e) => setForm({ ...form, [flag.key]: e.target.checked })}
-                />
-                <span>
-                  <strong>{flag.label}</strong>
-                  <br />
-                  <small className={styles.muted}>{flag.help}</small>
-                </span>
-              </label>
-            ))}
+          <div className={styles.stat}>
+            <div className={styles.statLabel}>Products categorised</div>
+            <div className={styles.statValue}>{totalProducts}</div>
           </div>
-          <div style={{ display: 'flex', gap: 10, marginTop: 16 }}>
-            <button className={styles.primaryBtn} onClick={save} disabled={saving}>
-              {saving ? 'Saving...' : isEdit ? 'Update Category' : 'Add Category'}
-            </button>
-            {isEdit && (
-              <button className={styles.secondaryBtn} onClick={() => setForm(EMPTY_FORM)} disabled={saving}>
-                <X size={14} /> Cancel edit
-              </button>
-            )}
+          <div className={styles.stat}>
+            <div className={styles.statLabel}>Reusable / Single use</div>
+            <div className={styles.statValue}>{reusableCount} / {categories.length - reusableCount}</div>
           </div>
         </div>
 
-        <div className={styles.tableCard}>
-          <div className={styles.tableContainer}>
+        <div className={styles.card}>
+          <div className={styles.toolbar}>
+            <div className={styles.search}>
+              <Search size={18} color="#64748b" />
+              <input placeholder="Search categories" value={search} onChange={(e) => setSearch(e.target.value)} />
+            </div>
+          </div>
+
+          <div className={styles.tableWrap}>
             <table className={styles.table}>
               <thead>
                 <tr>
                   <th>Category</th>
-                  <th>Type</th>
-                  <th>Usable</th>
-                  <th>Damage Return</th>
-                  <th>Products</th>
-                  <th>Actions</th>
+                  <th>Rules</th>
+                  <th className={styles.center}>Products</th>
+                  <th style={{ textAlign: 'right' }}>Actions</th>
                 </tr>
               </thead>
               <tbody>
-                {categories.length ? categories.map(category => (
-                  <tr key={category.categoryId}>
+                {visible.length ? visible.map(c => (
+                  <tr key={c.categoryId}>
                     <td>
-                      <strong>{category.categoryName}</strong>
-                      {category.description && <><br /><small className={styles.muted}>{category.description}</small></>}
+                      <div className={styles.categoryName}>{c.categoryName}</div>
+                      {c.description && <div className={styles.muted}>{c.description}</div>}
                     </td>
-                    <td>{category.regenerable ? 'Reusable' : 'Single time use'}</td>
-                    <td>{yesNo(category.usable)}</td>
-                    <td>{yesNo(category.damageReturnToStore)}</td>
-                    <td>{category.productCount ?? 0}</td>
+                    <td>{rules(c)}</td>
+                    <td className={styles.center}>
+                      <button
+                        className={styles.countLink}
+                        title={`Show products of ${c.categoryName}`}
+                        onClick={() => setAssign({ filter: String(c.categoryId), target: '' })}
+                      >
+                        {c.productCount ?? 0}
+                      </button>
+                    </td>
                     <td>
-                      <div style={{ display: 'flex', gap: 6 }}>
-                        <button className={styles.iconBtn} onClick={() => setForm({ ...EMPTY_FORM, ...category })} title="Edit">
+                      <div className={styles.rowActions}>
+                        <button
+                          className={styles.iconBtn}
+                          onClick={() => setAssign({ filter: '', target: String(c.categoryId) })}
+                          title={`Move products into ${c.categoryName}`}
+                        >
+                          <Tags size={15} /> Add products
+                        </button>
+                        <button className={styles.iconBtn} onClick={() => setEditing(c)} title="Edit">
                           <Pencil size={15} /> Edit
                         </button>
-                        <button className={styles.iconBtn} onClick={() => remove(category)} title="Delete"
-                          disabled={category.productCount > 0}>
+                        <button
+                          className={styles.dangerBtn}
+                          onClick={() => remove(c)}
+                          disabled={c.productCount > 0}
+                          title={c.productCount > 0 ? 'Move its products to another category first' : 'Delete'}
+                          aria-label={`Delete ${c.categoryName}`}
+                        >
                           <Trash2 size={15} />
                         </button>
                       </div>
@@ -176,9 +156,14 @@ const CategoryManagement = () => {
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan={6} className={styles.emptyRow}>
+                    <td colSpan={4} className={styles.empty}>
                       <Package size={40} />
-                      <p>No categories yet.</p>
+                      <p>{loading ? 'Loading categories...' : key ? 'No matching categories.' : 'No categories yet.'}</p>
+                      {!loading && !key && (
+                        <button className={styles.btnPrimary} onClick={() => setEditing(EMPTY_CATEGORY)}>
+                          <Plus size={18} /> Create the first category
+                        </button>
+                      )}
                     </td>
                   </tr>
                 )}
@@ -187,6 +172,27 @@ const CategoryManagement = () => {
           </div>
         </div>
       </div>
+
+      {editing && (
+        <CategoryFormModal
+          category={editing}
+          onClose={() => setEditing(null)}
+          onSaved={async () => {
+            setEditing(null);
+            await load();
+          }}
+        />
+      )}
+
+      {assign && (
+        <CategoryProductAssign
+          categories={categories}
+          initialFilter={assign.filter}
+          initialTarget={assign.target}
+          onChanged={load}
+          onClose={() => setAssign(null)}
+        />
+      )}
     </div>
   );
 };

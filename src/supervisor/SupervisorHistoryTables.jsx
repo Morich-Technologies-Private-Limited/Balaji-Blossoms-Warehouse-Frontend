@@ -8,6 +8,8 @@ import { formatDate, formatDateTime } from '../component/utils/date';
 const MOVEMENT_LABEL = {
   RECEIVED_FROM_STORE: 'Received from store',
   RETURNED_TO_STORE: 'Returned to store',
+  RETURN_REQUESTED: 'Return requested',
+  RETURN_REJECTED: 'Return rejected',
   TRANSFER_OUT: 'Sent to supervisor',
   TRANSFER_IN: 'Received from supervisor',
   CLAIM: 'Claimed',
@@ -79,6 +81,72 @@ export const MovementTable = ({ movements, showSupervisor = false }) => (
         </tr>
       )) : (
         <EmptyRow colSpan={showSupervisor ? 11 : 10} text="No stock history yet." />
+      )}
+    </tbody>
+  </table>
+);
+
+const SOURCE_TEXT = { STOCK: 'stock', USED: 'used', PARTIAL: 'stock + used' };
+
+// Supervisor -> store return requests; stock moves only on Accept. onAction adds Accept / Reject buttons.
+export const ReturnRequestTable = ({ requests, showSupervisor = false, onAction }) => (
+  <table className={styles.table}>
+    <thead>
+      <tr>
+        <th>Requested</th>
+        <th>Request</th>
+        {showSupervisor && <th>Supervisor</th>}
+        <th>Items</th>
+        <th>To Store / Manager</th>
+        <th>Status</th>
+        <th>Remarks</th>
+        <th>Action By</th>
+        {onAction && <th>Action</th>}
+      </tr>
+    </thead>
+    <tbody>
+      {requests.length ? requests.map(r => (
+        <tr key={r.requestId}>
+          <td>{formatDateTime(r.requestDate)}</td>
+          <td>RTN-{r.requestId}</td>
+          {showSupervisor && (
+            <td>
+              {r.supervisorName}
+              {r.supervisorStoreName && <><br /><small className={styles.muted}>{r.supervisorStoreName}</small></>}
+            </td>
+          )}
+          <td>
+            {(r.lines || []).map((line, index) => (
+              <div key={index}>
+                {line.productName} ({line.packingSize} {UNIT_LABEL[line.packingUnit]}):{' '}
+                <strong>{formatQuantity(line.quantity, line.packingUnit)}</strong>
+                <small className={styles.muted}> from {SOURCE_TEXT[line.source] || line.source}</small>
+              </div>
+            ))}
+          </td>
+          <td>
+            {r.targetStoreName}
+            <br /><small className={styles.muted}>{r.managerName}</small>
+          </td>
+          <td className={styles[STATUS_CLASS[r.status]]}><strong>{STATUS_LABEL[r.status] || r.status}</strong></td>
+          <td>
+            {r.remark || '-'}
+            {r.actionRemark && <><br /><small className={styles.muted}>Store: {r.actionRemark}</small></>}
+          </td>
+          <td>{r.actionByName ? `${r.actionByName} (${formatDate(r.actionDate)})` : '-'}</td>
+          {onAction && (
+            <td>
+              {r.status === 'PENDING' ? (
+                <div className={styles.rowActionsWrap}>
+                  <button className={styles.useBtn} onClick={() => onAction(r, 'APPROVED')}>Accept</button>
+                  <button className={styles.returnRowBtn} onClick={() => onAction(r, 'REJECTED')}>Reject</button>
+                </div>
+              ) : '-'}
+            </td>
+          )}
+        </tr>
+      )) : (
+        <EmptyRow colSpan={(showSupervisor ? 8 : 7) + (onAction ? 1 : 0)} text="No return requests." />
       )}
     </tbody>
   </table>

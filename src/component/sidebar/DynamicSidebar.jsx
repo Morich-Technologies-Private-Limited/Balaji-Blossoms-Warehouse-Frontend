@@ -136,6 +136,16 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           link: '/admin/categories'
         },
         {
+          icon: 'bi-box',
+          text: 'Product Master',
+          link: '/admin/product/add'
+        },
+        {
+          icon: 'bi-ui-checks',
+          text: 'Product Requests',
+          link: '/admin/product-requests'
+        },
+        {
           icon: 'bi-person-badge',
           text: 'Supervisors',
           link: '/admin/supervisors'
@@ -164,6 +174,11 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           icon: 'bi-clock-history',
           text: 'Transfer History',
           link: '/admin/view/tranferHistory'
+        },
+        {
+          icon: 'bi-people-fill',
+          text: 'Friendly Stores',
+          link: '/admin/friendly-store'
         },
         {
           icon: 'bi-boxes',
@@ -250,6 +265,11 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           link: '/mainstore/view/tranferHistory'
         },
         {
+          icon: 'bi-people-fill',
+          text: 'Friendly Stores',
+          link: '/mainstore/friendly-store'
+        },
+        {
           icon: 'bi-database-fill-up',
           text: 'Create Backup',
           action: 'backup'
@@ -295,6 +315,16 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           icon: 'bi-file-text',
           text: 'Transfer History',
           link: '/substore/view/tranferHistory'
+        },
+        {
+          icon: 'bi-people-fill',
+          text: 'Friendly Stores',
+          link: '/substore/friendly-store'
+        },
+        {
+          icon: 'bi-box',
+          text: 'Product Master',
+          link: '/substore/product/add'
         },
         {
           icon: 'bi-boxes',

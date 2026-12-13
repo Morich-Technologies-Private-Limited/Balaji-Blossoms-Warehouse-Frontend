@@ -5,6 +5,8 @@ import {
   CATEGORY_UPDATE_URL,
   CATEGORY_DELETE_URL,
   CATEGORY_ASSIGN_URL,
+  CATEGORY_ASSIGN_BULK_URL,
+  CATEGORY_PRODUCTS_URL,
 } from "../constants/apiConstants";
 import { getSessionData } from "../component/utils/getSessionData";
 
@@ -49,3 +51,11 @@ export const deleteCategory = (categoryId) =>
 // move a product to another category
 export const assignProductCategory = (productId, categoryId) =>
   call(() => axios.patch(CATEGORY_ASSIGN_URL, null, { params: { productId, categoryId }, headers: authHeaders() }), "Failed to change category");
+
+// move several products to one category at once
+export const assignCategoryToProducts = (categoryId, productIds) =>
+  call(() => axios.patch(CATEGORY_ASSIGN_BULK_URL, { categoryId, productIds }, { headers: authHeaders() }), "Failed to change category");
+
+// every product with its category: [{ productId, productName, category (unit type), categoryId, categoryName }]
+export const fetchProductsWithCategory = () =>
+  call(() => axios.get(CATEGORY_PRODUCTS_URL, { headers: authHeaders() }), "Failed to fetch products");

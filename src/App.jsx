@@ -33,6 +33,8 @@ import SupervisorPortal from "./supervisor/SupervisorPortal";
 import InventoryCorrection from "./inventoryCorrection/InventoryCorrection";
 import InventoryCorrectionAdmin from "./inventoryCorrection/InventoryCorrectionAdmin";
 import CategoryManagement from "./component/category/CategoryManagement";
+import ProductRequestsAdmin from "./component/productRequest/ProductRequestsAdmin";
+import FriendlyStore from "./component/friendlyStore/FriendlyStore";
 
 
 /* ================= ROLE ↔ PATH MAP ================= */
@@ -321,6 +323,18 @@ function App() {
           />
 
 
+          {/* ============ FRIENDLY STORES (external, no login; own in / out entries, challan, balance) ============ */}
+
+          <Route
+            path="/:scope/friendly-store"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN", "MAIN_STORE_MANAGER", "SUB_STORE_MANAGER"]}>
+                <FriendlyStore />
+              </ProtectedRoute>
+            }
+          />
+
+
           {/* ============ PRODUCT EXPIRY ============ */}
 
           <Route
@@ -441,6 +455,17 @@ function App() {
 
   
 
+
+          {/* ============ PRODUCT CHANGE REQUESTS (admin approval) ============ */}
+
+          <Route
+            path="/admin/product-requests"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN"]}>
+                <ProductRequestsAdmin />
+              </ProtectedRoute>
+            }
+          />
 
           {/* ============ PRODUCT CATEGORIES ============ */}
 

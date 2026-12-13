@@ -9,13 +9,15 @@ import {
   fetchSupervisorMovements,
   fetchDamageReturns,
   actOnDamageReturn,
+  fetchReturnRequests,
+  actOnReturnRequest,
 } from '../../api/supervisorApi';
 import { getSessionData } from '../utils/getSessionData';
 import { useStores } from '../../context/StoreContext';
 import { UNIT_LABEL, formatQuantity } from '../utils/units';
 import { formatDate } from '../utils/date';
 import { notify, confirmAction } from '../utils/feedback';
-import { MovementTable, DamageReturnTable } from '../../supervisor/SupervisorHistoryTables';
+import { MovementTable, DamageReturnTable, ReturnRequestTable } from '../../supervisor/SupervisorHistoryTables';
 
 const qty = (value) => Number(value) || 0;
 
@@ -41,11 +43,14 @@ const SupervisorActivity = () => {
   const [receivedHistory, setReceivedHistory] = useState([]);
   const [movements, setMovements] = useState([]);
   const [damageReturns, setDamageReturns] = useState([]); // whole store, all statuses
+  const [returnRequests, setReturnRequests] = useState([]); // returns addressed to the store, all statuses
   const [packingFilter, setPackingFilter] = useState(null); // "View usage" of one stock row
 
   const selectedSupervisor = supervisors.find(s => s.supervisorId === Number(selectedSupervisorId));
   const pendingDamageReturns = damageReturns.filter(r => r.status === 'PENDING');
   const supervisorDamageReturns = damageReturns.filter(r => r.supervisorId === Number(selectedSupervisorId));
+  const pendingReturnRequests = returnRequests.filter(r => r.status === 'PENDING');
+  const supervisorReturnRequests = returnRequests.filter(r => r.supervisorId === Number(selectedSupervisorId));
 
   /* ================= LOADERS ================= */
 
@@ -87,6 +92,37 @@ const SupervisorActivity = () => {
       const response = await actOnDamageReturn(request.requestId, action, null, storeId);
       notify.success(response.data.message || 'Done');
       await loadDamageReturns();
+      if (selectedSupervisorId) applyActivity(await fetchActivity());
+    } catch (error) {
+      notify.error(error.message);
+    }
+  };
+
+  // supervisor -> store return requests addressed to this store (from its own or other stores' supervisors)
+  const loadReturnRequests = useCallback(() =>
+    fetchReturnRequests(null, storeId)
+      .then(response => setReturnRequests(response.data.payload || []))
+      .catch(error => console.error('Failed to load return requests', error)), [storeId]);
+
+  useEffect(() => {
+    loadReturnRequests();
+  }, [loadReturnRequests]);
+
+  // accepted: stock leaves the supervisor and is added to this store's inventory; rejected: nothing moves
+  const handleReturnRequest = async (request, action) => {
+    const accept = action === 'APPROVED';
+    const items = (request.lines || []).map(line => `${formatQuantity(line.quantity, line.packingUnit)} ${line.productName}`).join(', ');
+    const confirmed = await confirmAction(
+      accept
+        ? `Accept ${items} from ${request.supervisorName}? It is added to ${request.targetStoreName} stock.`
+        : `Reject the return of ${items} from ${request.supervisorName}? The supervisor keeps the stock.`,
+      { title: accept ? 'Accept return' : 'Reject return', confirmText: accept ? 'Accept' : 'Reject', danger: !accept }
+    );
+    if (!confirmed) return;
+    try {
+      const response = await actOnReturnRequest(request.requestId, action, null);
+      notify.success(response.data.message || 'Done');
+      await loadReturnRequests();
       if (selectedSupervisorId) applyActivity(await fetchActivity());
     } catch (error) {
       notify.error(error.message);
@@ -141,6 +177,7 @@ const SupervisorActivity = () => {
     { key: 'usage', label: 'Usage History' },
     { key: 'received', label: 'Received Stock' },
     { key: 'movements', label: 'Stock History' },
+    { key: 'returnRequests', label: 'Return Requests' },
     { key: 'damage', label: 'Damage Returns' },
   ];
 
@@ -160,6 +197,18 @@ const SupervisorActivity = () => {
       </div>
 
       <div className={styles.mainContent}>
+        {/* ============ Stock returns waiting for this store ============ */}
+        {pendingReturnRequests.length > 0 && (
+          <div className={styles.tableCard}>
+            <div style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>
+              Stock returns waiting for approval ({pendingReturnRequests.length})
+            </div>
+            <div className={styles.tableContainer}>
+              <ReturnRequestTable requests={pendingReturnRequests} showSupervisor onAction={handleReturnRequest} />
+            </div>
+          </div>
+        )}
+
         {/* ============ Damage returns waiting for this store ============ */}
         {pendingDamageReturns.length > 0 && (
           <div className={styles.tableCard}>
@@ -329,6 +378,10 @@ const SupervisorActivity = () => {
               {/* ---------- DAMAGE RETURNS (approved = audit report) ---------- */}
               {activeTab === 'damage' && (
                 <DamageReturnTable requests={supervisorDamageReturns} onAction={handleDamageReturn} />
+              )}
+
+              {activeTab === 'returnRequests' && (
+                <ReturnRequestTable requests={supervisorReturnRequests} onAction={handleReturnRequest} />
               )}
             </div>
           </div>

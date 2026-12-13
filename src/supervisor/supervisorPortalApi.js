@@ -6,6 +6,7 @@ import {
   SELF_SUPERVISOR_USAGE_URL,
   SELF_SUPERVISOR_TRANSFER_HISTORY_URL,
   SELF_SUPERVISOR_RETURN_URL,
+  SELF_SUPERVISOR_RETURN_REQUESTS_URL,
   SELF_SUPERVISOR_MANAGERS_URL,
   SELF_SUPERVISOR_STORES_URL,
   SELF_SUPERVISOR_SUPERVISORS_URL,
@@ -127,14 +128,22 @@ const post = async (url, body, fallbackMessage) => {
   }
 };
 
-// Return stock to own store, handed to a manager of the store
-// returnDto: { managerUserId, remark,
+// Raise a return request to a store (own store when targetStoreId is empty); stock moves only after the store accepts
+// returnDto: { targetStoreId, managerUserId, remark,
 //              returnList: [{ supervisorInventoryId, source: STOCK|USED|PARTIAL, quantity, stockQuantity, usedQuantity, transferMetadata }] }
 export const returnToStore = (returnDto) =>
-  post(SELF_SUPERVISOR_RETURN_URL, returnDto, "Failed to return stock to store");
+  post(SELF_SUPERVISOR_RETURN_URL, returnDto, "Failed to send the return request");
 
-// Active managers of own store, to pick who receives returned stock
-export const fetchManagers = () => get(SELF_SUPERVISOR_MANAGERS_URL, "Failed to fetch managers");
+export const fetchMyReturnRequests = () => get(SELF_SUPERVISOR_RETURN_REQUESTS_URL, "Failed to fetch return requests");
+
+// Active managers of a store (own store when storeId is empty), to pick who receives returned stock
+export const fetchManagers = async (storeId) => {
+  try {
+    return await axios.get(SELF_SUPERVISOR_MANAGERS_URL, { params: storeId ? { storeId } : {}, headers: authHeaders() });
+  } catch (error) {
+    handleError(error, "Failed to fetch managers");
+  }
+};
 
 export const fetchStores = () => get(SELF_SUPERVISOR_STORES_URL, "Failed to fetch stores");
 

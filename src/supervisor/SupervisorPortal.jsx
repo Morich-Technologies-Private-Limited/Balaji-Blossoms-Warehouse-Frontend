@@ -18,6 +18,7 @@ import {
   markDamaged,
   requestDamageReturn,
   fetchMyDamageReturns,
+  fetchMyReturnRequests,
   fetchClaimProducts,
   claimStock,
   fetchMyMovements,
@@ -25,11 +26,12 @@ import {
 import { UNIT_LABEL, unitsFor, formatQuantity, convertUnit, round3, isCountUnit, hasLoosePieces, stockToPacks, piecesToStock, packName, PIECES_LABEL } from '../component/utils/units';
 import { formatDate } from '../component/utils/date';
 import { notify, confirmAction } from '../component/utils/feedback';
-import { MovementTable, DamageReturnTable } from './SupervisorHistoryTables';
+import { MovementTable, DamageReturnTable, ReturnRequestTable } from './SupervisorHistoryTables';
 
 const HISTORY_TABS = [
   { key: 'movements', label: 'Stock History' },
   { key: 'usage', label: 'Usage' },
+  { key: 'returnRequests', label: 'Return Requests' },
   { key: 'damage', label: 'Damage Returns' },
   { key: 'returns', label: 'Returned to Store' },
 ];
@@ -93,7 +95,7 @@ const canDo = (item, mode) => MODES[mode].sources.some(source => !sourceState(it
   && (mode !== 'use' || item.usable !== false)
   && (mode !== 'regenerate' || item.regenerable);
 
-const loadMyActivity = () => Promise.all([fetchMyInventory(), fetchMyUsage(), fetchMyTransferHistory(), fetchMyMovements(), fetchMyDamageReturns()]);
+const loadMyActivity = () => Promise.all([fetchMyInventory(), fetchMyUsage(), fetchMyTransferHistory(), fetchMyMovements(), fetchMyDamageReturns(), fetchMyReturnRequests()]);
 
 // Transfer history holds both directions: OUT = received from store, IN = returned to store
 const isReturnEntry = (transfer) => transfer.transferType === 'IN' && transfer.receiverDetails?.role !== 'SUPERVISOR';
@@ -106,18 +108,20 @@ const SupervisorPortal = ({ view = 'stock' }) => {
   const [transferHistory, setTransferHistory] = useState([]);
   const [movements, setMovements] = useState([]);
   const [damageReturns, setDamageReturns] = useState([]);
+  const [returnRequests, setReturnRequests] = useState([]);
   const [historyTab, setHistoryTab] = useState('movements');
   const [search, setSearch] = useState('');
 
   const [modal, setModal] = useState(null); // { item, mode, sourceSupervisor? }
   const [panel, setPanel] = useState(null); // 'fetch' | 'claim'
 
-  const applyActivity = ([inventoryRes, usageRes, transferRes, movementRes, damageRes]) => {
+  const applyActivity = ([inventoryRes, usageRes, transferRes, movementRes, damageRes, returnRes]) => {
     setInventory(inventoryRes.data.payload || []);
     setUsageHistory(usageRes.data.payload || []);
     setTransferHistory(transferRes.data.payload || []);
     setMovements(movementRes.data.payload || []);
     setDamageReturns(damageRes.data.payload || []);
+    setReturnRequests(returnRes.data.payload || []);
   };
 
   const reload = async () => applyActivity(await loadMyActivity());
@@ -282,6 +286,8 @@ const SupervisorPortal = ({ view = 'stock' }) => {
                     </tbody>
                   </table>
                 )}
+
+                {historyTab === 'returnRequests' && <ReturnRequestTable requests={returnRequests} />}
 
                 {historyTab === 'damage' && <DamageReturnTable requests={damageReturns} />}
 
@@ -475,22 +481,23 @@ const StockActionModal = ({ item, mode, sourceSupervisor, onClose, onDone }) => 
   const needsManager = mode === 'return' && !isDamageReturn;
   const needsReceiver = mode === 'transfer';
 
-  // return: manager of own store receiving the stock
+  // return: target store (own store by default) + its manager (first one preselected, changeable)
+  const [returnStoreId, setReturnStoreId] = useState('');
   const [managers, setManagers] = useState([]);
   const [managerId, setManagerId] = useState('');
   useEffect(() => {
     if (mode !== 'return') return undefined;
     let active = true;
-    fetchManagers()
+    fetchManagers(returnStoreId || undefined)
       .then(response => {
         if (!active) return;
         const list = response.data.payload || [];
         setManagers(list);
-        if (list.length === 1) setManagerId(list[0].userId);
+        setManagerId(list.length ? list[0].userId : '');
       })
       .catch(error => notify.error(error.message));
     return () => { active = false; };
-  }, [mode]);
+  }, [mode, returnStoreId]);
 
   // transfer: receiver store + supervisor
   const [stores, setStores] = useState([]);
@@ -498,7 +505,7 @@ const StockActionModal = ({ item, mode, sourceSupervisor, onClose, onDone }) => 
   const [supervisors, setSupervisors] = useState([]);
   const [receiverId, setReceiverId] = useState('');
   useEffect(() => {
-    if (mode !== 'transfer') return undefined;
+    if (mode !== 'transfer' && mode !== 'return') return undefined;
     let active = true;
     fetchStores()
       .then(response => active && setStores(response.data.payload || []))
@@ -559,7 +566,7 @@ const StockActionModal = ({ item, mode, sourceSupervisor, onClose, onDone }) => 
     const confirmText = {
       return: isDamageReturn
         ? `Request the store to take back ${amount} (damaged)?`
-        : `Return ${amount} to ${managers.find(m => m.userId === managerId)?.name || 'the store'}?`,
+        : `Send a return request for ${amount} to ${managers.find(m => m.userId === managerId)?.name || 'the store'}? Your stock changes only after the store accepts it.`,
       transfer: `Transfer ${amount} to ${supervisors.find(s => String(s.supervisorId) === String(receiverId))?.name}?`,
       fetch: `Fetch ${amount} from ${sourceSupervisor?.name}?`,
       damage: `Mark ${amount} as damaged?`,
@@ -581,7 +588,7 @@ const StockActionModal = ({ item, mode, sourceSupervisor, onClose, onDone }) => 
       } else if (isDamageReturn) {
         response = await requestDamageReturn({ remark: trimmedRemark, itemList: [line] });
       } else if (mode === 'return') {
-        response = await returnToStore({ managerUserId: managerId, remark: trimmedRemark, returnList: [line] });
+        response = await returnToStore({ targetStoreId: returnStoreId ? Number(returnStoreId) : null, managerUserId: managerId, remark: trimmedRemark, returnList: [line] });
       } else if (mode === 'transfer') {
         response = await transferToSupervisor({ receiverSupervisorId: Number(receiverId), remark: trimmedRemark, transferList: [line] });
       } else {
@@ -653,11 +660,17 @@ const StockActionModal = ({ item, mode, sourceSupervisor, onClose, onDone }) => 
 
       {needsManager && (
         <>
+          <label className={styles.label}>Return to store</label>
+          <select className={styles.input} value={returnStoreId} onChange={(e) => { setReturnStoreId(e.target.value); setManagerId(''); }}>
+            <option value="">My store</option>
+            {stores.map(s => <option key={s.storeId} value={s.storeId}>{s.storeName}</option>)}
+          </select>
           <label className={styles.label}>Hand over to (manager)</label>
           <select className={styles.input} value={managerId} onChange={(e) => setManagerId(e.target.value)}>
-            <option value="">{managers.length ? 'Select manager' : 'No active manager in your store'}</option>
+            <option value="">{managers.length ? 'Select manager' : 'No active manager in this store'}</option>
             {managers.map(m => <option key={m.userId} value={m.userId}>{m.name}</option>)}
           </select>
+          <small className={styles.hint}>A return request is sent to the store. Your stock moves only after the store accepts it.</small>
         </>
       )}
 

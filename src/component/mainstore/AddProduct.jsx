@@ -1,15 +1,61 @@
 import React, { useState, useEffect, useRef } from 'react';
 import styles from './AddProduct.module.css';
-import { addProduct } from '../../api/addProduct';
 import { checkProductAvaliablity } from '../../api/checkProductAvaliablity';
 import { findProducts } from '../../api/findProducts';
-import { addPacking } from '../../api/addPacking';
 import { findProductPackingWithoutInventory } from '../../api/findProductPackingWithoutInventory';
 import { CATEGORY_OPTIONS, CATEGORY_UNITS, UNIT_LABEL, isCountUnit, hasSinglePacking } from '../utils/units';
-import { deleteProductPacking } from '../../api/deleteProductPacking';
-import { showMessagePopUp } from '../modal/MessagePopUp';
+import { fetchCategories } from '../../api/categoryApi';
+import { submitProductChange } from '../../api/productChangeRequestApi';
+import { getSessionData } from '../utils/getSessionData';
+import ProductChangeModal from '../productRequest/ProductChangeModal';
+import MyProductRequests from '../productRequest/MyProductRequests';
+import { submittedMessage } from '../productRequest/productRequestFormat';
 
+/**
+ * Product master. Every add / change / delete of a product or packing is a change request:
+ * store users' requests wait for admin approval, admin's own are applied straight away.
+ */
 const AddProduct = () => {
+  const isAdmin = getSessionData().role === 'ADMIN';
+  const [changeModal, setChangeModal] = useState(null); // { mode, packing? } for edit / delete pop up
+  const [requestsReloadKey, setRequestsReloadKey] = useState(0);
+  const requestSent = () => setRequestsReloadKey(k => k + 1);
+
+  // user defined categories (every product has exactly one); `category` below is the unit type
+  const [categories, setCategories] = useState([]);
+  const [categoryId, setCategoryId] = useState('');
+  const [categoryIdError, setCategoryIdError] = useState('');
+  const [changeCategoryId, setChangeCategoryId] = useState('');
+
+  useEffect(() => {
+    fetchCategories()
+      .then(response => setCategories(response.data.payload || []))
+      .catch(error => console.error('Failed to load categories', error));
+  }, []);
+
+  const categoryName = (id) => categories.find(c => c.categoryId === Number(id))?.categoryName;
+
+  const handleChangeCategory = async () => {
+    if (!selectedProduct || !changeCategoryId || Number(changeCategoryId) === selectedProduct.categoryId) return;
+    try {
+      const response = await submitProductChange({
+        requestType: 'UPDATE_PRODUCT',
+        productId: selectedProduct.productId,
+        categoryId: Number(changeCategoryId),
+      });
+      if (response.data.payload?.status === 'APPROVED') {
+        setSelectedProduct({ ...selectedProduct, categoryId: Number(changeCategoryId), categoryName: categoryName(changeCategoryId) });
+      } else {
+        setChangeCategoryId(selectedProduct.categoryId ? String(selectedProduct.categoryId) : '');
+      }
+      setSubmitStatus({ type: 'success', message: submittedMessage(response) });
+      requestSent();
+      setTimeout(() => setSubmitStatus(null), 4000);
+    } catch (error) {
+      setSubmitStatus({ type: 'error', message: error.message });
+    }
+  };
+
   const [showCreateProductModal, setShowCreateProductModal] = useState(false);
   const [showManagePackingModal, setShowManagePackingModal] = useState(false);
   const [productName, setProductName] = useState('');
@@ -25,7 +71,6 @@ const AddProduct = () => {
   const [loadingPackings, setLoadingPackings] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
-  const [deletingPackingId, setDeletingPackingId] = useState(null);
   
   const [packingList, setPackingList] = useState([{ packingSize: '', packingUnit: '' }]);
   const [errors, setErrors] = useState({});
@@ -125,7 +170,12 @@ const AddProduct = () => {
     }
 
     if (!category) {
-      setCategoryError('Category is required');
+      setCategoryError('Unit type is required');
+      hasError = true;
+    }
+
+    if (!categoryId) {
+      setCategoryIdError('Category is required');
       hasError = true;
     }
 
@@ -136,29 +186,42 @@ const AddProduct = () => {
 
     const productData = {
       productName: productName.trim(),
-      category: category
+      category: category,
+      categoryId: Number(categoryId),
+      categoryName: categoryName(categoryId)
     };
 
     try {
-      const response = await addProduct(productData);
+      const response = await submitProductChange({
+        requestType: 'ADD_PRODUCT',
+        productName: productData.productName,
+        unitType: productData.category,
+        categoryId: productData.categoryId,
+      });
+      const applied = response.data.payload?.status === 'APPROVED';
       if (response.data.status === 'SUCCESS') {
+        requestSent();
         // NOS: backend also creates its single packing (size 1)
         setSubmitStatus({
           type: 'success',
-          message: hasSinglePacking(productData.category)
-            ? `Product created with packing 1 ${UNIT_LABEL[productData.category] || productData.category}`
-            : 'Product created successfully! Add its packings below.'
+          message: !applied
+            ? 'Request sent to admin for approval. The product appears once it is approved.'
+            : hasSinglePacking(productData.category)
+              ? `Product created with packing 1 ${UNIT_LABEL[productData.category] || productData.category}`
+              : 'Product created successfully! Add its packings below.'
         });
         setShowCreateProductModal(false);
         setProductName('');
         setCategory('');
+        setCategoryId('');
         setProductNameError('');
         setCategoryError('');
-        setTimeout(() => setSubmitStatus(null), 3000);
+        setCategoryIdError('');
+        setTimeout(() => setSubmitStatus(null), 5000);
 
-        // open the new product right away (shows its packing / lets you add packings)
-        if (response.data.payload) {
-          handleSelectProduct({ productId: response.data.payload, ...productData });
+        // admin: open the new product right away (shows its packing / lets you add packings)
+        if (applied && response.data.payload?.productId) {
+          handleSelectProduct({ productId: response.data.payload.productId, ...productData });
         }
       } else {
         setSubmitStatus({
@@ -169,7 +232,7 @@ const AddProduct = () => {
     } catch (error) {
       setSubmitStatus({
         type: 'error',
-        message: 'An error occurred while creating the product'
+        message: error.message || 'An error occurred while creating the product'
       });
     }
   };
@@ -219,6 +282,7 @@ const AddProduct = () => {
 
   const handleSelectProduct = async (product) => {
     setSelectedProduct(product);
+    setChangeCategoryId(product.categoryId ? String(product.categoryId) : '');
     setSearchResults([]);
     setSearchKey(product.productName);
     setShowDropdown(false);
@@ -259,32 +323,30 @@ const AddProduct = () => {
     }
   };
 
-  const handleDeletePacking = async (packingId) => {
-    if (!window.confirm('Are you sure you want to delete this packing?')) {
+  // edit / delete pop up finished: admin changes are applied, store users' wait for approval
+  const handleChangeDone = async (request) => {
+    const mode = changeModal?.mode;
+    setChangeModal(null);
+    requestSent();
+    if (request?.status !== 'APPROVED') return;
+    if (mode === 'deleteProduct') {
+      setSelectedProduct(null);
+      setSearchKey('');
+      setExistingPackings([]);
       return;
     }
-
-    setDeletingPackingId(packingId);
-    try {
-      const response = await deleteProductPacking(packingId);
-      
-      if (response.data.status === 'SUCCESS') {
-    
-        showMessagePopUp(response.data.status, response.data.message || 'Packing deleted successfully!',response.data.errorList|| []);
-      
-        // Refresh the packings list
-        await fetchProductPackings(selectedProduct.productId);
-        
-        setTimeout(() => setSubmitStatus(null), 3000);
-      } else {
-       showMessagePopUp(response.data.status||"FAILED", response.data.message || 'Unable to delete packing',response.data.errorList|| []);
-      
-      }
-    } catch (error) {
-        showMessagePopUp("ERROR", 'An error occurred while deleting packing', []);
-    } finally {
-      setDeletingPackingId(null);
+    if (mode === 'editProduct') {
+      setSelectedProduct(prev => ({
+        ...prev,
+        productName: request.newProductName || prev.productName,
+        category: request.newUnitType || prev.category,
+        categoryId: request.newCategoryId ?? prev.categoryId,
+        categoryName: request.newCategoryName || prev.categoryName,
+      }));
+      if (request.newProductName) setSearchKey(request.newProductName);
+      if (request.newCategoryId) setChangeCategoryId(String(request.newCategoryId));
     }
+    await fetchProductPackings(selectedProduct.productId);
   };
 
   const validatePacking = (packing, selectedCategory, currentIndex) => {
@@ -452,46 +514,48 @@ const AddProduct = () => {
 
     setErrors({});
 
-    const packingData = {
-      productId: selectedProduct.productId,
-      packingList: packingList.map(p => ({
-        packingSize: parseInt(p.packingSize),
-        packingUnit: p.packingUnit
-      }))
-    };
-
-    try {
-      const response = await addPacking(packingData);
-    
-      if (response.data.status === 'SUCCESS') {
-        setSubmitStatus({
-          type: 'success',
-          message: 'Packing added successfully!'
+    // one request per packing so admin can approve / reject each
+    const failures = [];
+    let applied = 0;
+    let requested = 0;
+    for (const p of packingList) {
+      try {
+        const response = await submitProductChange({
+          requestType: 'ADD_PACKING',
+          productId: selectedProduct.productId,
+          packingSize: parseInt(p.packingSize),
+          packingUnit: p.packingUnit,
         });
-        setPackingList([newPackingRow(selectedProduct)]);
-
-        // Refresh existing packings using the API function
-        await fetchProductPackings(selectedProduct.productId);
-        
-        setTimeout(() => setSubmitStatus(null), 3000);
-      } else {
-        setSubmitStatus({
-          type: 'error',
-          message: response.data.message || 'Failed to add packing'
-        });
+        if (response.data.payload?.status === 'APPROVED') applied++;
+        else requested++;
+      } catch (error) {
+        failures.push(`${p.packingSize} ${UNIT_LABEL[p.packingUnit] || p.packingUnit}: ${error.message}`);
       }
-    } catch (error) {
-      setSubmitStatus({
-        type: 'error',
-        message: 'An error occurred while adding packing'
-      });
     }
+
+    if (applied || requested) requestSent();
+    if (!failures.length) setPackingList([newPackingRow(selectedProduct)]);
+    if (applied) await fetchProductPackings(selectedProduct.productId);
+
+    const done = [
+      applied ? `${applied} packing${applied === 1 ? '' : 's'} added` : null,
+      requested ? `${requested} packing request${requested === 1 ? '' : 's'} sent to admin for approval` : null,
+    ].filter(Boolean).join(', ');
+    setSubmitStatus(failures.length
+      ? { type: 'error', message: [done, ...failures].filter(Boolean).join(' · ') }
+      : { type: 'success', message: done });
+    if (!failures.length) setTimeout(() => setSubmitStatus(null), 5000);
   };
 
   return (
     <div className={styles.pageContainer}>
       <header className={styles.pageHeader}>
-        <h1 className={styles.pageTitle}>Add Product & Packing</h1>
+        <h1 className={styles.pageTitle}>Product Master</h1>
+        {!isAdmin && (
+          <p style={{ margin: '4px 0 0', opacity: 0.85 }}>
+            Adding, changing or deleting products and packings is sent to admin for approval.
+          </p>
+        )}
       </header>
 
       <main className={styles.pageContent}>
@@ -536,7 +600,9 @@ const AddProduct = () => {
                         onMouseEnter={() => setHighlightedIndex(index)}
                       >
                         <div className={styles.productName}>{product.productName}</div>
-                       <div className={styles.productCategory}>{product.category}</div>
+                       <div className={styles.productCategory}>
+                         {product.categoryName || 'No category'} • {product.category}
+                       </div>
 
                       </div>
                     ))}
@@ -554,7 +620,31 @@ const AddProduct = () => {
 
             {selectedProduct && (
               <div className={styles.selectedProductBadge}>
-                <span>Selected: <strong>{selectedProduct.productName}</strong> ({selectedProduct.category})</span>
+                <span>
+                  Selected: <strong>{selectedProduct.productName}</strong> ({selectedProduct.category}) • Category:{' '}
+                  <select
+                    className={styles.formSelect}
+                    style={{ display: 'inline-block', width: 'auto', padding: '2px 8px', margin: '0 6px' }}
+                    value={changeCategoryId}
+                    onChange={(e) => setChangeCategoryId(e.target.value)}
+                  >
+                    <option value="">Select category</option>
+                    {categories.map(c => <option key={c.categoryId} value={c.categoryId}>{c.categoryName}</option>)}
+                  </select>
+                  {changeCategoryId && Number(changeCategoryId) !== selectedProduct.categoryId && (
+                    <button type="button" className={styles.btnCreateProduct} style={{ padding: '2px 10px' }} onClick={handleChangeCategory}>
+                      {isAdmin ? 'Change' : 'Request change'}
+                    </button>
+                  )}
+                  <button type="button" className={styles.btnManagePacking} style={{ padding: '2px 10px', marginLeft: 8 }}
+                    onClick={() => setChangeModal({ mode: 'editProduct' })}>
+                    Edit product
+                  </button>
+                  <button type="button" className={styles.btnDeletePacking} style={{ padding: '2px 10px', marginLeft: 6 }}
+                    onClick={() => setChangeModal({ mode: 'deleteProduct' })}>
+                    Delete product
+                  </button>
+                </span>
                 <button
                   onClick={() => {
                     setSelectedProduct(null);
@@ -687,6 +777,8 @@ const AddProduct = () => {
               </div>
             </div>
           )}
+
+          <MyProductRequests reloadKey={requestsReloadKey} />
         </div>
       </main>
 
@@ -698,7 +790,7 @@ const AddProduct = () => {
               className={`btn btn-primary ${styles.btnSubmit}`}
               onClick={handleSubmitPacking}
             >
-              Add Packing
+              {isAdmin ? 'Add Packing' : 'Request Packing'}
             </button>
             <button
               type="button"
@@ -747,6 +839,27 @@ const AddProduct = () => {
               <div className={styles.formGroup}>
                 <label className={styles.formLabel}>Category *</label>
                 <select
+                  className={`${styles.formSelect} ${categoryIdError ? styles.isInvalid : ''}`}
+                  value={categoryId}
+                  onChange={(e) => {
+                    setCategoryId(e.target.value);
+                    setCategoryIdError('');
+                  }}
+                >
+                  <option value="">{categories.length ? 'Select category' : 'No categories - add them under Categories'}</option>
+                  {categories.map(c => (
+                    <option key={c.categoryId} value={c.categoryId}>
+                      {c.categoryName} ({c.regenerable ? 'Reusable' : 'Single time use'})
+                    </option>
+                  ))}
+                </select>
+                {categoryIdError && (
+                  <div className={styles.invalidFeedback}>{categoryIdError}</div>
+                )}
+              </div>
+              <div className={styles.formGroup}>
+                <label className={styles.formLabel}>Unit Type *</label>
+                <select
                   className={`${styles.formSelect} ${categoryError ? styles.isInvalid : ''}`}
                   value={category}
                   onChange={(e) => {
@@ -754,7 +867,7 @@ const AddProduct = () => {
                     setCategoryError('');
                   }}
                 >
-                  <option value="">Select category</option>
+                  <option value="">Select unit type</option>
                   {CATEGORY_OPTIONS.map(option => (
                     <option key={option.value} value={option.value}>{option.label}</option>
                   ))}
@@ -772,8 +885,10 @@ const AddProduct = () => {
                   setShowCreateProductModal(false);
                   setProductName('');
                   setCategory('');
+                  setCategoryId('');
                   setProductNameError('');
                   setCategoryError('');
+                  setCategoryIdError('');
                 }}
               >
                 Cancel
@@ -784,7 +899,7 @@ const AddProduct = () => {
                 onClick={handleCreateProduct}
                 disabled={checkingAvailability}
               >
-                {checkingAvailability ? 'Checking...' : 'Create Product'}
+                {checkingAvailability ? 'Checking...' : isAdmin ? 'Create Product' : 'Request Product'}
               </button>
             </div>
           </div>
@@ -828,14 +943,21 @@ const AddProduct = () => {
                           <td>{packing.packingId}</td>
                           <td>{packing.packingSize}</td>
                           <td>{packing.packingUnit}</td>
-                          <td>
+                          <td style={{ whiteSpace: 'nowrap' }}>
+                            <button
+                              type="button"
+                              className={styles.btnManagePacking}
+                              style={{ marginRight: 6 }}
+                              onClick={() => setChangeModal({ mode: 'editPacking', packing })}
+                            >
+                              Edit
+                            </button>
                             <button
                               type="button"
                               className={styles.btnDeletePacking}
-                              onClick={() => handleDeletePacking(packing.packingId)}
-                              disabled={deletingPackingId === packing.packingId}
+                              onClick={() => setChangeModal({ mode: 'deletePacking', packing })}
                             >
-                              {deletingPackingId === packing.packingId ? 'Deleting...' : 'Delete'}
+                              Delete
                             </button>
                           </td>
                         </tr>
@@ -856,6 +978,18 @@ const AddProduct = () => {
             </div>
           </div>
         </div>
+      )}
+
+      {changeModal && selectedProduct && (
+        <ProductChangeModal
+          mode={changeModal.mode}
+          product={selectedProduct}
+          packing={changeModal.packing}
+          categories={categories}
+          isAdmin={isAdmin}
+          onClose={() => setChangeModal(null)}
+          onDone={handleChangeDone}
+        />
       )}
     </div>
   );

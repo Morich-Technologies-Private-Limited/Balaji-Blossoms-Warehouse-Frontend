@@ -27,10 +27,14 @@ import ForgotPassword from "./component/auth/ForgotPassword";
 import ProductExpiry from "./component/stock/ProductExpiry";
 import Reminders from "./component/stock/Reminders";
 import SupervisorActivity from "./component/supervisor/SupervisorActivity";
+import SupervisorStockReport from "./component/supervisor/SupervisorStockReport";
 import SupervisorManagement from "./component/supervisor/SupervisorManagement";
 import SupervisorPortal from "./supervisor/SupervisorPortal";
 import InventoryCorrection from "./inventoryCorrection/InventoryCorrection";
 import InventoryCorrectionAdmin from "./inventoryCorrection/InventoryCorrectionAdmin";
+import CategoryManagement from "./component/category/CategoryManagement";
+import ProductRequestsAdmin from "./component/productRequest/ProductRequestsAdmin";
+import FriendlyStore from "./component/friendlyStore/FriendlyStore";
 
 
 /* ================= ROLE ↔ PATH MAP ================= */
@@ -308,6 +312,28 @@ function App() {
             }
           />
 
+          {/* Supervisor stock report: stock wise / supervisor wise, exportable (admin: all stores) */}
+          <Route
+            path="/:scope/supervisor/report"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN", "MAIN_STORE_MANAGER", "SUB_STORE_MANAGER"]}>
+                <SupervisorStockReport />
+              </ProtectedRoute>
+            }
+          />
+
+
+          {/* ============ FRIENDLY STORES (external, no login; own in / out entries, challan, balance) ============ */}
+
+          <Route
+            path="/:scope/friendly-store"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN", "MAIN_STORE_MANAGER", "SUB_STORE_MANAGER"]}>
+                <FriendlyStore />
+              </ProtectedRoute>
+            }
+          />
+
 
           {/* ============ PRODUCT EXPIRY ============ */}
 
@@ -428,6 +454,29 @@ function App() {
 
 
   
+
+
+          {/* ============ PRODUCT CHANGE REQUESTS (admin approval) ============ */}
+
+          <Route
+            path="/admin/product-requests"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN"]}>
+                <ProductRequestsAdmin />
+              </ProtectedRoute>
+            }
+          />
+
+          {/* ============ PRODUCT CATEGORIES ============ */}
+
+          <Route
+            path="/:scope/categories"
+            element={
+              <ProtectedRoute allowedRoles={["ADMIN", "MAIN_STORE_MANAGER"]}>
+                <CategoryManagement />
+              </ProtectedRoute>
+            }
+          />
 
 
           {/* ============ CREATE STORE ============ */}

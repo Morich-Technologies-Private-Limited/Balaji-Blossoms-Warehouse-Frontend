@@ -8,6 +8,7 @@ import { exportStoreInventory } from '../../api/exportStoreInventory';
 import { notify } from '../utils/feedback';
 import { showMessagePopUp } from '../modal/MessagePopUp';
 import { round3, isCountUnit } from '../utils/units';
+import AssignCategoryModal from '../category/AssignCategoryModal';
 
 const InventoryView = () => {
   const {stores} = useStores();
@@ -38,6 +39,11 @@ const InventoryView = () => {
 
   const { role } = sessionDataRef.current;
   const isAdmin = role === "ADMIN";
+  // category assignment: admin and main store manager only (same as the backend)
+  const canAssignCategory = isAdmin || role === "MAIN_STORE_MANAGER";
+
+  const [selectedIds, setSelectedIds] = useState(() => new Set());
+  const [showAssignCategory, setShowAssignCategory] = useState(false);
 
   useEffect(() => {
     if (initRef.current || !stores?.length) return;    
@@ -172,6 +178,7 @@ const InventoryView = () => {
   const handleStoreChange = (e) => {
     const newStoreId = parseInt(e.target.value);
     setSelectedStore(newStoreId);
+    setSelectedIds(new Set());
     hasCalledApiRef.current = false;
     fetchInventory(newStoreId);
   };
@@ -234,6 +241,54 @@ const InventoryView = () => {
 
     return filtered;
   }, [products, searchTerm, categoryFilter, sortBy]);
+
+  /* ---------- select products + assign category ---------- */
+
+  const allShownSelected = filteredProducts.length > 0 && filteredProducts.every(p => selectedIds.has(p.productId));
+
+  const toggleProduct = (productId) => {
+    const next = new Set(selectedIds);
+    if (next.has(productId)) next.delete(productId);
+    else next.add(productId);
+    setSelectedIds(next);
+  };
+
+  const toggleAllShown = () => {
+    const next = new Set(selectedIds);
+    filteredProducts.forEach(p => (allShownSelected ? next.delete(p.productId) : next.add(p.productId)));
+    setSelectedIds(next);
+  };
+
+  const selectedProducts = products.filter(p => selectedIds.has(p.productId));
+
+  const handleCategoryAssigned = (category) => {
+    setProducts(prev => prev.map(p =>
+      selectedIds.has(p.productId) ? { ...p, categoryId: category.categoryId, categoryName: category.categoryName } : p
+    ));
+    setSelectedIds(new Set());
+    setShowAssignCategory(false);
+  };
+
+  // checkbox, id, name and category: one cell each spanning all rows of the product
+  const leadCells = (product, rowSpan = 1) => (
+    <>
+      {canAssignCategory && (
+        <td rowSpan={rowSpan} className={styles.mergedCell} style={{ width: 44 }}>
+          <input
+            type="checkbox"
+            checked={selectedIds.has(product.productId)}
+            onChange={() => toggleProduct(product.productId)}
+            aria-label={`Select ${product.productName}`}
+          />
+        </td>
+      )}
+      <td rowSpan={rowSpan} className={styles.mergedCell}>{product.productId}</td>
+      <td rowSpan={rowSpan} className={styles.mergedCell}>{product.productName}</td>
+      <td rowSpan={rowSpan} className={styles.mergedCell}>{product.categoryName || '-'}</td>
+    </>
+  );
+
+  const columnCount = (canAssignCategory ? 1 : 0) + 6;
 
   const hasActiveFilters = sortBy !== 'none' || categoryFilter !== 'all';
 
@@ -331,7 +386,21 @@ const InventoryView = () => {
             <span>{isExporting ? 'Exporting...' : 'Export'}</span>
           </button>
 
-          <button 
+          {canAssignCategory && selectedIds.size > 0 && (
+            <button
+              className={styles.refreshButton}
+              onClick={() => setShowAssignCategory(true)}
+              title="Assign a category to the selected products"
+            >
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                <path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/>
+                <line x1="7" y1="7" x2="7.01" y2="7"/>
+              </svg>
+              <span>Assign Category ({selectedIds.size})</span>
+            </button>
+          )}
+
+          <button
             className={`${styles.filterButton} ${hasActiveFilters ? styles.filterActive : ''}`}
             onClick={() => setShowFilterPopup(!showFilterPopup)}
           >
@@ -465,8 +534,21 @@ const InventoryView = () => {
           <table className={`table table-bordered mb-0 ${styles.table}`}>
             <thead className={styles.thead}>
               <tr className={styles.mainHeader}>
+                {canAssignCategory && (
+                  <th rowSpan="2" className={styles.headerCell} style={{ width: 44 }}>
+                    <input
+                      type="checkbox"
+                      checked={allShownSelected}
+                      onChange={toggleAllShown}
+                      disabled={!filteredProducts.length}
+                      title="Select all shown products"
+                      aria-label="Select all shown products"
+                    />
+                  </th>
+                )}
                 <th rowSpan="2" className={styles.headerCell}>Product Id</th>
                 <th rowSpan="2" className={styles.headerCell}>Name</th>
+                <th rowSpan="2" className={styles.headerCell}>Category</th>
                 <th colSpan="3" className={`${styles.headerCell} ${styles.detailsHeader}`}>Details</th>
               </tr>
               <tr className={styles.subHeader}>
@@ -482,8 +564,7 @@ const InventoryView = () => {
                   if (product.packingList === null) {
                     return (
                       <tr key={`${product.productId}-${productIndex}`} className={styles.dataRow}>
-                        <td className={styles.mergedCell}>{product.productId}</td>
-                        <td className={styles.mergedCell}>{product.productName}</td>
+                        {leadCells(product)}
                         <td colSpan="3" className={`${styles.regularCell} ${styles.pendingCell}`}>Loading...</td>
                       </tr>
                     );
@@ -494,8 +575,7 @@ const InventoryView = () => {
                   if (packingList.length === 0) {
                     return (
                       <tr key={`${product.productId}-${productIndex}`} className={styles.dataRow}>
-                        <td className={styles.mergedCell}>{product.productId}</td>
-                        <td className={styles.mergedCell}>{product.productName}</td>
+                        {leadCells(product)}
                         <td className={styles.regularCell}>N/A</td>
                         <td className={styles.regularCell}>N/A</td>
                         <td className={styles.regularCell}>N/A</td>
@@ -511,16 +591,7 @@ const InventoryView = () => {
                         if (inventoryList.length === 0) {
                           return (
                             <tr key={`${product.productId}-${productIndex}-${packingIndex}`} className={styles.dataRow}>
-                              {packingIndex === 0 && (
-                                <>
-                                  <td rowSpan={packingList.length} className={styles.mergedCell}>
-                                    {product.productId}
-                                  </td>
-                                  <td rowSpan={packingList.length} className={styles.mergedCell}>
-                                    {product.productName}
-                                  </td>
-                                </>
-                              )}
+                              {packingIndex === 0 && leadCells(product, packingList.length)}
                               <td className={styles.regularCell}>{packing.packingSize} {getShortUnit(packing.packingUnit)}</td>
                               <td className={styles.regularCell}>N/A</td>
                               <td className={styles.regularCell}>N/A</td>
@@ -530,16 +601,8 @@ const InventoryView = () => {
                         
                         return inventoryList.map((inventory, invIndex) => (
                           <tr key={`${product.productId}-${productIndex}-${packingIndex}-${invIndex}`} className={styles.dataRow}>
-                            {packingIndex === 0 && invIndex === 0 && (
-                              <>
-                                <td rowSpan={packingList.reduce((sum, p) => sum + (p.inventoryList?.length || 1), 0)} className={styles.mergedCell}>
-                                  {product.productId}
-                                </td>
-                                <td rowSpan={packingList.reduce((sum, p) => sum + (p.inventoryList?.length || 1), 0)} className={styles.mergedCell}>
-                                  {product.productName}
-                                </td>
-                              </>
-                            )}
+                            {packingIndex === 0 && invIndex === 0 &&
+                              leadCells(product, packingList.reduce((sum, p) => sum + (p.inventoryList?.length || 1), 0))}
                             {invIndex === 0 && (
                               <td rowSpan={inventoryList.length} className={styles.regularCell}>
                                 {packing.packingSize} {getShortUnit(packing.packingUnit)}
@@ -558,7 +621,7 @@ const InventoryView = () => {
                 })
               ) : (
                 <tr>
-                  <td colSpan="5" className={styles.noResults}>
+                  <td colSpan={columnCount} className={styles.noResults}>
                     {isLoading ? 'Loading...' : 'No products found matching your criteria'}
                   </td>
                 </tr>
@@ -567,6 +630,14 @@ const InventoryView = () => {
           </table>
         </div>
       </div>
+
+      {showAssignCategory && selectedProducts.length > 0 && (
+        <AssignCategoryModal
+          products={selectedProducts}
+          onClose={() => setShowAssignCategory(false)}
+          onDone={handleCategoryAssigned}
+        />
+      )}
     </div>
   );
 };

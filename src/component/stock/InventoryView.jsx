@@ -9,6 +9,9 @@ import { notify } from '../utils/feedback';
 import { showMessagePopUp } from '../modal/MessagePopUp';
 import { round3, isCountUnit } from '../utils/units';
 import AssignCategoryModal from '../category/AssignCategoryModal';
+import ProductChangeModal from '../productRequest/ProductChangeModal';
+import { fetchCategories } from '../../api/categoryApi';
+import { Pencil, Trash2 } from 'lucide-react';
 
 const InventoryView = () => {
   const {stores} = useStores();
@@ -44,6 +47,18 @@ const InventoryView = () => {
 
   const [selectedIds, setSelectedIds] = useState(() => new Set());
   const [showAssignCategory, setShowAssignCategory] = useState(false);
+
+  // edit / delete product: store users' changes wait for admin approval, admin's apply at once (same as the backend)
+  const canChangeProduct = isAdmin || role === "MAIN_STORE_MANAGER" || role === "SUB_STORE_MANAGER";
+  const [changeModal, setChangeModal] = useState(null); // { mode: 'editProduct' | 'deleteProduct', product }
+  const [productCategories, setProductCategories] = useState([]); // user defined categories, for the edit pop up
+
+  useEffect(() => {
+    if (!canChangeProduct) return;
+    fetchCategories()
+      .then(response => setProductCategories(response.data.payload || []))
+      .catch(error => console.error('Failed to load categories', error));
+  }, [canChangeProduct]);
 
   useEffect(() => {
     if (initRef.current || !stores?.length) return;    
@@ -288,7 +303,58 @@ const InventoryView = () => {
     </>
   );
 
-  const columnCount = (canAssignCategory ? 1 : 0) + 6;
+  // edit / delete buttons: one cell spanning all rows of the product, after the details
+  const actionCell = (product, rowSpan = 1) => canChangeProduct && (
+    <td rowSpan={rowSpan} className={`${styles.mergedCell} ${styles.actionCell}`}>
+      <div className={styles.actionButtons}>
+        <button
+          type="button"
+          className={styles.actionBtn}
+          onClick={() => setChangeModal({ mode: 'editProduct', product })}
+          title={isAdmin ? 'Edit product' : 'Request product change (admin approval)'}
+          aria-label={`Edit ${product.productName}`}
+        >
+          <Pencil size={15} /> Edit
+        </button>
+        <button
+          type="button"
+          className={styles.actionDangerBtn}
+          onClick={() => setChangeModal({ mode: 'deleteProduct', product })}
+          title={isAdmin ? 'Delete product' : 'Request product delete (admin approval)'}
+          aria-label={`Delete ${product.productName}`}
+        >
+          <Trash2 size={15} />
+        </button>
+      </div>
+    </td>
+  );
+
+  // edit / delete pop up finished: applied changes show right away, requests wait for the admin
+  const handleProductChanged = (request) => {
+    const { mode, product } = changeModal;
+    setChangeModal(null);
+    if (request?.status !== 'APPROVED') return;
+    if (mode === 'deleteProduct') {
+      setProducts(prev => prev.filter(p => p.productId !== product.productId));
+      setSelectedIds(prev => {
+        const next = new Set(prev);
+        next.delete(product.productId);
+        return next;
+      });
+      return;
+    }
+    setProducts(prev => prev.map(p => p.productId !== product.productId ? p : {
+      ...p,
+      productName: request.newProductName || p.productName,
+      category: request.newUnitType || p.category,
+      categoryId: request.newCategoryId ?? p.categoryId,
+      categoryName: request.newCategoryName || p.categoryName,
+      featureId: request.newFeatureId ?? p.featureId,
+      featureName: request.newFeatureName || p.featureName,
+    }));
+  };
+
+  const columnCount = (canAssignCategory ? 1 : 0) + (canChangeProduct ? 1 : 0) + 6;
 
   const hasActiveFilters = sortBy !== 'none' || categoryFilter !== 'all';
 
@@ -550,6 +616,7 @@ const InventoryView = () => {
                 <th rowSpan="2" className={styles.headerCell}>Name</th>
                 <th rowSpan="2" className={styles.headerCell}>Category</th>
                 <th colSpan="3" className={`${styles.headerCell} ${styles.detailsHeader}`}>Details</th>
+                {canChangeProduct && <th rowSpan="2" className={styles.headerCell}>Actions</th>}
               </tr>
               <tr className={styles.subHeader}>
                 <th className={styles.headerCell}>Packing Size</th>
@@ -566,6 +633,7 @@ const InventoryView = () => {
                       <tr key={`${product.productId}-${productIndex}`} className={styles.dataRow}>
                         {leadCells(product)}
                         <td colSpan="3" className={`${styles.regularCell} ${styles.pendingCell}`}>Loading...</td>
+                        {actionCell(product)}
                       </tr>
                     );
                   }
@@ -579,6 +647,7 @@ const InventoryView = () => {
                         <td className={styles.regularCell}>N/A</td>
                         <td className={styles.regularCell}>N/A</td>
                         <td className={styles.regularCell}>N/A</td>
+                        {actionCell(product)}
                       </tr>
                     );
                   }
@@ -595,6 +664,7 @@ const InventoryView = () => {
                               <td className={styles.regularCell}>{packing.packingSize} {getShortUnit(packing.packingUnit)}</td>
                               <td className={styles.regularCell}>N/A</td>
                               <td className={styles.regularCell}>N/A</td>
+                              {packingIndex === 0 && actionCell(product, packingList.length)}
                             </tr>
                           );
                         }
@@ -613,6 +683,8 @@ const InventoryView = () => {
                               {/* count unit stock already is the number of packets (never divided by the packing size) */}
                               {isCountUnit(packing.packingUnit) ? round3(inventory.availableQuantity) : calculateBags(inventory.availableQuantity, packing.packingSize)}
                             </td>
+                            {packingIndex === 0 && invIndex === 0 &&
+                              actionCell(product, packingList.reduce((sum, p) => sum + (p.inventoryList?.length || 1), 0))}
                           </tr>
                         ));
                       })}
@@ -636,6 +708,17 @@ const InventoryView = () => {
           products={selectedProducts}
           onClose={() => setShowAssignCategory(false)}
           onDone={handleCategoryAssigned}
+        />
+      )}
+
+      {changeModal && (
+        <ProductChangeModal
+          mode={changeModal.mode}
+          product={changeModal.product}
+          categories={productCategories}
+          isAdmin={isAdmin}
+          onClose={() => setChangeModal(null)}
+          onDone={handleProductChanged}
         />
       )}
     </div>

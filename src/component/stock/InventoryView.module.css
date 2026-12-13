@@ -503,6 +503,47 @@ tr {
   vertical-align: middle;
 }
 
+/* edit / delete product */
+.actionCell {
+  width: 1%;
+  white-space: nowrap;
+}
+
+.actionButtons {
+  display: inline-flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.actionBtn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  border: 1px solid #cbd5e1;
+  background: #fff;
+  color: #000;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.actionBtn:hover {
+  border-color: #0f4776;
+  color: #0f4776;
+}
+
+.actionDangerBtn {
+  composes: actionBtn;
+  padding: 4px 8px;
+}
+
+.actionDangerBtn:hover {
+  border-color: #dc2626;
+  color: #dc2626;
+}
+
 .noResults {
   text-align: center;
   padding: 40px 20px !important;

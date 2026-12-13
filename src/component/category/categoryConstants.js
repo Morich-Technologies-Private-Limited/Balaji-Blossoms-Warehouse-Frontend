@@ -26,12 +26,12 @@ export const CATEGORY_FLAGS = [
   },
 ];
 
-// short text of a feature's rules, e.g. "Reusable, Usable, Damage return"
+// short text of the rules switched on, e.g. "Reusable, Usable, Damage return"
 export const featureRules = (feature) => [
-  feature.regenerable ? 'Reusable' : 'Single use',
-  feature.usable ? 'Usable' : 'Not usable',
-  ...(feature.damageReturnToStore ? ['Damage return'] : []),
-].join(', ');
+  feature.regenerable && 'Reusable',
+  feature.usable && 'Usable',
+  feature.damageReturnToStore && 'Damage return',
+].filter(Boolean).join(', ') || 'No rules on';
 
 // { category, feature } for a feature id, from the category list
 export const findFeature = (categories, featureId) => {

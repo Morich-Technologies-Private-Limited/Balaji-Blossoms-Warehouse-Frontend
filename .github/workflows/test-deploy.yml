@@ -40,8 +40,9 @@ jobs:
       - name: Build Vite frontend (TEST)
         run: npm run build:dev
         env:
-          VITE_API_BASE_URL: ${{ secrets.VITE_API_BASE_URL }}
-          VITE_DEV_MODE: ${{ secrets.VITE_DEV_MODE }}
+          # VITE_API_BASE_URL / VITE_DEV_MODE come from .env.development (--mode development).
+          # Do NOT pass them here from secrets: an unset secret becomes an empty env var,
+          # which overrides the .env file and leaves API calls relative (/auth/login).
           # test site is served from the domain root (test.balajiblossomsstore.com/...)
           VITE_BASE_PATH: ""
 

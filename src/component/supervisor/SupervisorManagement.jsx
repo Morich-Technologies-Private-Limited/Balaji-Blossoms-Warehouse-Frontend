@@ -13,10 +13,13 @@ import { notify, confirmAction } from '../utils/feedback';
 
 const EMPTY_SUPERVISOR = { name: '', phoneNumber: '', password: '' };
 
-// Supervisors tab: add supervisors and manage their login (supervisor logs in with phone number + password)
+// Supervisors tab: the store's registered supervisors (never their password).
+// Sub store manager / admin also add supervisors and manage their login (supervisor logs in with phone number + password);
+// main store manager sees its own store's supervisors read only (same as the backend).
 const SupervisorManagement = () => {
   const { role, storeId: sessionStoreId } = getSessionData();
   const isAdmin = role === 'ADMIN';
+  const canManage = isAdmin || role === 'SUB_STORE_MANAGER';
   const { stores } = useStores();
 
   const [selectedStoreId, setSelectedStoreId] = useState(sessionStoreId || '');
@@ -112,6 +115,7 @@ const SupervisorManagement = () => {
 
       <div className={styles.mainContent}>
         {/* Add supervisor */}
+        {canManage && (
         <div className={styles.card}>
           <strong className={styles.cardTitle}><UserPlus size={18} /> Add Supervisor</strong>
           <div className={styles.formGrid}>
@@ -125,6 +129,7 @@ const SupervisorManagement = () => {
           </div>
           <small className={styles.muted}>Supervisor logs in with the mobile number and this password.</small>
         </div>
+        )}
 
         {/* List */}
         <div className={styles.tableCard}>
@@ -136,7 +141,7 @@ const SupervisorManagement = () => {
                   <th>Mobile (Login)</th>
                   <th>Store</th>
                   <th>Login</th>
-                  <th>Actions</th>
+                  {canManage && <th>Actions</th>}
                 </tr>
               </thead>
               <tbody>
@@ -154,6 +159,7 @@ const SupervisorManagement = () => {
                         <em className={styles.muted}>Not enabled</em>
                       )}
                     </td>
+                    {canManage && (
                     <td>
                       {passwordFor === supervisor.supervisorId ? (
                         <div className={styles.inlineForm}>
@@ -177,10 +183,11 @@ const SupervisorManagement = () => {
                         </>
                       )}
                     </td>
+                    )}
                   </tr>
                 )) : (
                   <tr>
-                    <td colSpan={5} className={styles.emptyRow}>
+                    <td colSpan={canManage ? 5 : 4} className={styles.emptyRow}>
                       <Users size={40} />
                       <p>No supervisors added yet.</p>
                     </td>

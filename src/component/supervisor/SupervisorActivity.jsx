@@ -47,6 +47,8 @@ const SupervisorActivity = () => {
   const [packingFilter, setPackingFilter] = useState(null); // "View usage" of one stock row
 
   const selectedSupervisor = supervisors.find(s => s.supervisorId === Number(selectedSupervisorId));
+  // returns go to the store manager: admin only views them (no Accept / Reject, no waiting list)
+  const canActOnReturns = !isAdmin;
   const pendingDamageReturns = damageReturns.filter(r => r.status === 'PENDING');
   const supervisorDamageReturns = damageReturns.filter(r => r.supervisorId === Number(selectedSupervisorId));
   const pendingReturnRequests = returnRequests.filter(r => r.status === 'PENDING');
@@ -198,7 +200,7 @@ const SupervisorActivity = () => {
 
       <div className={styles.mainContent}>
         {/* ============ Stock returns waiting for this store ============ */}
-        {pendingReturnRequests.length > 0 && (
+        {canActOnReturns && pendingReturnRequests.length > 0 && (
           <div className={styles.tableCard}>
             <div style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>
               Stock returns waiting for approval ({pendingReturnRequests.length})
@@ -210,7 +212,7 @@ const SupervisorActivity = () => {
         )}
 
         {/* ============ Damage returns waiting for this store ============ */}
-        {pendingDamageReturns.length > 0 && (
+        {canActOnReturns && pendingDamageReturns.length > 0 && (
           <div className={styles.tableCard}>
             <div style={{ padding: '0.75rem 1rem', fontWeight: 600 }}>
               Damage returns waiting for approval ({pendingDamageReturns.length})
@@ -377,11 +379,11 @@ const SupervisorActivity = () => {
 
               {/* ---------- DAMAGE RETURNS (approved = audit report) ---------- */}
               {activeTab === 'damage' && (
-                <DamageReturnTable requests={supervisorDamageReturns} onAction={handleDamageReturn} />
+                <DamageReturnTable requests={supervisorDamageReturns} onAction={canActOnReturns ? handleDamageReturn : undefined} />
               )}
 
               {activeTab === 'returnRequests' && (
-                <ReturnRequestTable requests={supervisorReturnRequests} onAction={handleReturnRequest} />
+                <ReturnRequestTable requests={supervisorReturnRequests} onAction={canActOnReturns ? handleReturnRequest : undefined} />
               )}
             </div>
           </div>

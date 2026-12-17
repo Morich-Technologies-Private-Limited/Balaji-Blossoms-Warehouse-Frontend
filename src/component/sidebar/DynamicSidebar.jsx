@@ -250,6 +250,11 @@ const DynamicSidebar = ({ role, onSidebarChange }) => {
           link: '/mainstore/inventory-correction'
         },
         {
+          icon: 'bi-person-badge',
+          text: 'Supervisors',
+          link: '/mainstore/supervisors'
+        },
+        {
           icon: 'bi-person-lines-fill',
           text: 'Supervisor Inventory',
           link: '/mainstore/supervisor/inventory'

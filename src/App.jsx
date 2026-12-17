@@ -397,6 +397,7 @@ function App() {
               <ProtectedRoute
                 allowedRoles={[
                   "ADMIN",
+                  "MAIN_STORE_MANAGER",
                   "SUB_STORE_MANAGER",
                 ]}
               >

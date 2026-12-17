@@ -44,7 +44,10 @@
   display: flex;
   flex-direction: column;
   gap: 1.5rem;
-  overflow: hidden;
+  /* the table scrolls inside .tableContainer; on very short screens the
+     whole section scrolls instead of clipping the bottom of the table */
+  min-height: 0;
+  overflow-y: auto;
 
 }
 
@@ -200,7 +203,8 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
   overflow: auto;
   flex: 1;
-  min-height: 300px;
+  min-height: 250px;
+  margin-bottom: 1rem;
 }
 
 .table {
@@ -210,6 +214,14 @@
 }
 
 .table thead {
+  background: #0f4776;
+}
+
+/* keep the column headings visible while the rows scroll */
+.table thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
   background: #0f4776;
 }
 

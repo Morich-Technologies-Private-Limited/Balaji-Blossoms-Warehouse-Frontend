@@ -1,0 +1,75 @@
+name: Test Deployment Action
+
+on:
+  workflow_dispatch:
+    inputs:
+      branch:
+        description: 'Select the branch to deploy'
+        required: true
+        default: 'test'
+  push:
+    branches:
+      - test
+
+# one test deploy at a time: a newer push waits for the running one to finish
+concurrency:
+  group: test-deploy
+  cancel-in-progress: false
+
+jobs:
+  build-and-deploy:
+    runs-on: ubuntu-latest
+    environment: test
+
+    steps:
+      - name: Checkout source code
+        uses: actions/checkout@v4
+        with:
+          # Use manual input branch if triggered manually, otherwise the branch that triggered the workflow
+          ref: ${{ github.event_name == 'workflow_dispatch' && github.event.inputs.branch || github.ref_name }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20.19.6
+          cache: npm
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Build Vite frontend (TEST)
+        run: npm run build:dev
+        env:
+          # VITE_API_BASE_URL / VITE_DEV_MODE come from .env.development (--mode development).
+          # Do NOT pass them here from secrets: an unset secret becomes an empty env var,
+          # which overrides the .env file and leaves API calls relative (/auth/login).
+          # test site is served from the domain root (test.balajiblossomsstore.com/...)
+          VITE_BASE_PATH: ""
+
+      - name: Remove old frontend files (TEST)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            sudo rm -rf /var/www/test/*
+
+      - name: Upload new TEST build files
+        uses: appleboy/scp-action@v0.1.7
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          source: "dist/."
+          target: /var/www/test/
+
+      - name: Move dist content to root (TEST)
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          script: |
+            mv /var/www/test/dist/* /var/www/test/
+            rm -rf /var/www/test/dist
